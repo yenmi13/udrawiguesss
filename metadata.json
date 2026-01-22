@@ -1,0 +1,5 @@
+{
+  "name": "你畫我來猜",
+  "description": "A Clay-styled Pictionary game where you can play with an AI partner or a local friend. Features Traditional Chinese support, cute aesthetics, and real-time AI guessing.",
+  "requestFramePermissions": []
+}

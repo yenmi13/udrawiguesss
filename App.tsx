@@ -1,0 +1,714 @@
+import React, { useState, useEffect, useRef } from 'react';
+import Peer, { DataConnection } from 'peerjs';
+import Canvas, { CanvasHandle } from './components/Canvas';
+import { GameMode, GameState, ToolType, DRAWING_COLORS, ChatMessage, PeerData } from './types';
+import { generateGameWord, guessDrawing } from './services/gemini';
+import { getRandomHardcodedWord } from './constants';
+
+import { GameMenu } from './components/GameMenu';
+import { Lobby } from './components/Lobby';
+import { GameHeader } from './components/GameHeader';
+import { GameResult } from './components/GameResult';
+import { GameOver } from './components/GameOver';
+import { PencilIcon, EraserIcon, TrashIcon } from './components/Icons';
+
+// Helper to generate a random 4-digit room code
+const generateRoomId = () => Math.floor(1000 + Math.random() * 9000).toString();
+
+const App: React.FC = () => {
+  const [mode, setMode] = useState<GameMode>(GameMode.MENU);
+  const [gameState, setGameState] = useState<GameState>(GameState.IDLE);
+
+  // PeerJS State
+  const [peer, setPeer] = useState<Peer | null>(null);
+  const [conn, setConn] = useState<DataConnection | null>(null);
+  const [roomId, setRoomId] = useState<string>("");
+  const [joinInput, setJoinInput] = useState<string>("");
+  const [isConnected, setIsConnected] = useState<boolean>(false);
+  const [connectionStatus, setConnectionStatus] = useState<string>("");
+
+  // Game Data
+  const [currentWord, setCurrentWord] = useState<string>("");
+  const [usedWords, setUsedWords] = useState<string[]>([]);
+
+  const [timeLeft, setTimeLeft] = useState<number>(60);
+  const [totalScore, setTotalScore] = useState<number>(0);
+  const [roundScore, setRoundScore] = useState<number>(0);
+  const [round, setRound] = useState<number>(1);
+  const MAX_ROUNDS = 5;
+
+  // Drawing State
+  const [activeColor, setActiveColor] = useState<string>(DRAWING_COLORS[0]);
+  const [activeTool, setActiveTool] = useState<ToolType>(ToolType.PENCIL);
+  const [brushSize, setBrushSize] = useState<number>(5);
+  const canvasRef = useRef<CanvasHandle>(null);
+
+  // Chat / Guessing State
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [userGuessInput, setUserGuessInput] = useState<string>("");
+  const [isAiThinking, setIsAiThinking] = useState<boolean>(false);
+  const chatEndRef = useRef<HTMLDivElement>(null);
+
+  // Scroll chat to bottom
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [chatMessages]);
+
+  // -- URL Auto-Join Logic --
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const roomParam = params.get('room');
+
+    if (roomParam) {
+      setJoinInput(roomParam);
+      setMode(GameMode.REMOTE_JOIN);
+      // Auto trigger join
+      joinGame(roomParam);
+    }
+  }, []);
+
+  // -- PeerJS Initialization & Logic --
+  useEffect(() => {
+    return () => {
+      peer?.destroy();
+    };
+  }, []); // Cleanup on unmount
+
+  const initializeHost = () => {
+    const id = generateRoomId();
+    setRoomId(id);
+
+    // Update URL without reloading
+    const url = new URL(window.location.href);
+    url.searchParams.set('room', id);
+    window.history.pushState({}, '', url);
+
+    const newPeer = new Peer(`clay-draw-${id}`);
+
+    setConnectionStatus("正在建立房間...");
+
+    newPeer.on('open', (id) => {
+      setConnectionStatus("等待對手加入...");
+      setPeer(newPeer);
+    });
+
+    newPeer.on('connection', (connection) => {
+      setConn(connection);
+      setIsConnected(true);
+      setConnectionStatus("對手已加入！");
+      setupConnectionHandlers(connection);
+
+      // Host immediately starts game preparation
+      setTimeout(() => startRemoteGame(connection), 1000);
+    });
+
+    newPeer.on('error', (err) => {
+      console.error(err);
+      setConnectionStatus("連線錯誤，請重試");
+    });
+  };
+
+  const joinGame = (specificRoomId?: string) => {
+    const roomToJoin = specificRoomId || joinInput;
+    if (!roomToJoin) return;
+
+    const newPeer = new Peer();
+    setConnectionStatus("正在連線...");
+
+    newPeer.on('open', () => {
+      const connection = newPeer.connect(`clay-draw-${roomToJoin}`);
+      setConn(connection);
+      setPeer(newPeer);
+      setRoomId(roomToJoin);
+
+      connection.on('open', () => {
+        setIsConnected(true);
+        setConnectionStatus("已連線！等待房主開始");
+        setupConnectionHandlers(connection);
+      });
+
+      connection.on('error', (err) => {
+        console.error(err);
+        setConnectionStatus("找不到房間或是連線失敗");
+        // Clear URL if failed
+        const url = new URL(window.location.href);
+        url.searchParams.delete('room');
+        window.history.pushState({}, '', url);
+      });
+    });
+  };
+
+  const setupConnectionHandlers = (connection: DataConnection) => {
+    connection.on('data', (data: any) => {
+      const payload = data as PeerData;
+      handleRemoteData(payload);
+    });
+
+    connection.on('close', () => {
+      setIsConnected(false);
+      setConnectionStatus("對方已斷線");
+      addSystemMessage("對方已斷線");
+    });
+  };
+
+  const sendData = (data: PeerData) => {
+    if (conn && isConnected) {
+      conn.send(data);
+    }
+  };
+
+  const handleRemoteData = (data: PeerData) => {
+    switch (data.type) {
+      case 'DRAW_START':
+        canvasRef.current?.remoteDrawStart(data.x, data.y, data.color, data.tool, data.width);
+        break;
+      case 'DRAW_MOVE':
+        canvasRef.current?.remoteDrawMove(data.x, data.y);
+        break;
+      case 'DRAW_END':
+        canvasRef.current?.remoteDrawEnd();
+        break;
+      case 'CLEAR':
+        canvasRef.current?.clear();
+        break;
+      case 'GUESS':
+        handleRemoteGuess(data.text, data.sender);
+        break;
+      case 'GAME_STATE':
+        // Sync state from Host to Joiner
+        setGameState(data.gameState);
+        setTimeLeft(data.timeLeft);
+        setTotalScore(data.score);
+        setRound(data.round);
+        if (data.wordLength && mode === GameMode.REMOTE_JOIN) {
+          // For joiner, we might only know length initially
+          // But we use currentWord locally to store the length/mask
+          if (data.gameState === GameState.RESULT) {
+            // Do nothing, wait for reveal
+          } else {
+            setCurrentWord("?".repeat(data.wordLength));
+          }
+        }
+        break;
+      case 'WORD_REVEAL':
+        setCurrentWord(data.word);
+        if (mode === GameMode.REMOTE_JOIN) {
+          addSystemMessage(`答案是：${data.word}`);
+        }
+        break;
+    }
+  };
+
+  // -- Game Logic --
+
+  // Only Host runs the timer
+  useEffect(() => {
+    let interval: ReturnType<typeof setInterval>;
+
+    // Timer logic for Host (Remote) or Single/Local
+    const isHostOrLocal = mode === GameMode.SINGLE_AI || mode === GameMode.LOCAL_P2P || mode === GameMode.REMOTE_HOST;
+
+    if (gameState === GameState.DRAWING && timeLeft > 0 && isHostOrLocal) {
+      interval = setInterval(() => {
+        setTimeLeft((prev) => {
+          const nextTime = prev - 1;
+
+          if (mode === GameMode.REMOTE_HOST) {
+            // Sync time to peer
+            sendData({
+              type: 'GAME_STATE',
+              gameState: GameState.DRAWING,
+              timeLeft: nextTime,
+              score: totalScore,
+              round: round
+            });
+          }
+
+          if (nextTime <= 0) {
+            handleTimeUp();
+            return 0;
+          }
+          return nextTime;
+        });
+
+        // AI Guessing
+        if (mode === GameMode.SINGLE_AI && timeLeft % 5 === 0 && timeLeft !== 60 && !isAiThinking) {
+          triggerAiGuess();
+        }
+
+      }, 1000);
+    }
+    return () => clearInterval(interval);
+  }, [gameState, timeLeft, mode, isAiThinking, currentWord, totalScore, round]);
+
+  const addSystemMessage = (text: string) => {
+    const msg: ChatMessage = { id: Date.now().toString(), sender: 'SYSTEM', text };
+    setChatMessages(prev => [...prev, msg]);
+  };
+
+  const handleTimeUp = () => {
+    setGameState(GameState.RESULT);
+    setRoundScore(0);
+    addSystemMessage(`時間到！答案是：${currentWord}`);
+
+    if (mode === GameMode.REMOTE_HOST) {
+      sendData({ type: 'WORD_REVEAL', word: currentWord });
+      sendData({ type: 'GAME_STATE', gameState: GameState.RESULT, timeLeft: 0, score: totalScore, round: round });
+    }
+  };
+
+  const startRemoteGame = async (connection?: DataConnection) => {
+    // Host Logic to start game
+    setTotalScore(0);
+    setUsedWords([]);
+    setRound(1);
+    startRound(GameMode.REMOTE_HOST);
+  };
+
+  const startRound = async (overrideMode?: GameMode) => {
+    const currentMode = overrideMode || mode;
+    setGameState(GameState.PREPARING);
+    setRoundScore(0);
+    setChatMessages([]);
+    canvasRef.current?.clear();
+    setTimeLeft(60);
+
+    if (currentMode === GameMode.REMOTE_HOST) {
+      sendData({ type: 'CLEAR' });
+    }
+
+    // Fetch word
+    try {
+      let word = "";
+      if (process.env.API_KEY && currentMode === GameMode.SINGLE_AI && Math.random() > 0.5) {
+        try {
+          word = await generateGameWord();
+        } catch {
+          word = getRandomHardcodedWord(usedWords);
+        }
+      } else {
+        word = getRandomHardcodedWord(usedWords);
+      }
+
+      setCurrentWord(word);
+      setUsedWords(prev => [...prev, word]);
+
+      if (currentMode === GameMode.REMOTE_HOST) {
+        // Tell joiner we are preparing, send word length
+        sendData({
+          type: 'GAME_STATE',
+          gameState: GameState.PREPARING,
+          timeLeft: 60,
+          score: totalScore,
+          round: round,
+          wordLength: word.length
+        });
+      }
+
+    } catch (e) {
+      const fallback = getRandomHardcodedWord(usedWords);
+      setCurrentWord(fallback);
+    }
+  };
+
+  const startGame = (selectedMode: GameMode) => {
+    setMode(selectedMode);
+    setTotalScore(0);
+    setUsedWords([]);
+    setRound(1);
+    startRound(selectedMode);
+  };
+
+  const confirmStartDrawing = () => {
+    setGameState(GameState.DRAWING);
+    addSystemMessage("遊戲開始！快猜猜看是什麼！");
+    if (mode === GameMode.REMOTE_HOST) {
+      sendData({
+        type: 'GAME_STATE',
+        gameState: GameState.DRAWING,
+        timeLeft: 60,
+        score: totalScore,
+        round: round
+      });
+    }
+  };
+
+  // -- Drawing Interaction --
+  const handleCanvasInteract = (type: 'START' | 'MOVE' | 'END', x: number, y: number) => {
+    if (mode === GameMode.REMOTE_HOST || mode === GameMode.REMOTE_JOIN) {
+      if (mode === GameMode.REMOTE_HOST) {
+        if (type === 'START') sendData({ type: 'DRAW_START', x, y, color: activeColor, tool: activeTool, width: brushSize });
+        if (type === 'MOVE') sendData({ type: 'DRAW_MOVE', x, y });
+        if (type === 'END') sendData({ type: 'DRAW_END' });
+      }
+    }
+  };
+
+  // -- AI Guessing --
+  const triggerAiGuess = async () => {
+    if (!canvasRef.current || isAiThinking || gameState !== GameState.DRAWING) return;
+    const dataUrl = canvasRef.current.getDataUrl();
+    setIsAiThinking(true);
+    const result = await guessDrawing(dataUrl, currentWord);
+    setIsAiThinking(false);
+    const message: ChatMessage = {
+      id: Date.now().toString(),
+      sender: 'AI',
+      text: `${result.guess} ${result.funComment ? `(${result.funComment})` : ''}`,
+      isCorrect: result.isCorrect
+    };
+    setChatMessages(prev => [...prev, message]);
+    if (result.isCorrect) handleWin();
+  };
+
+  // -- Manual Guessing (Local & Remote) --
+  const handleManualGuess = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!userGuessInput.trim() || gameState !== GameState.DRAWING) return;
+
+    const guess = userGuessInput.trim();
+    const isCorrect = guess === currentWord;
+
+    // Add my message
+    const message: ChatMessage = {
+      id: Date.now().toString(),
+      sender: 'PLAYER',
+      text: guess,
+      isCorrect
+    };
+    setChatMessages(prev => [...prev, message]);
+
+    // If remote, send guess
+    if (mode === GameMode.REMOTE_JOIN) {
+      sendData({ type: 'GUESS', text: guess, sender: 'OPPONENT' });
+    }
+
+    setUserGuessInput("");
+
+    if (isCorrect) {
+      handleWin();
+    }
+  };
+
+  const handleRemoteGuess = (text: string, sender: string) => {
+    // Received a guess from the other player
+    const isCorrect = text === currentWord;
+    setChatMessages(prev => [...prev, {
+      id: Date.now().toString(),
+      sender: 'OPPONENT',
+      text: text,
+      isCorrect
+    }]);
+
+    if (isCorrect && mode === GameMode.REMOTE_HOST) {
+      handleWin();
+    }
+  };
+
+  const handleWin = () => {
+    const points = 1;
+    setRoundScore(points);
+    setTotalScore(prev => prev + points);
+    setGameState(GameState.RESULT);
+    addSystemMessage(`答對了！答案是 ${currentWord} (+${points}分)`);
+
+    if (mode === GameMode.REMOTE_HOST) {
+      sendData({ type: 'WORD_REVEAL', word: currentWord });
+      sendData({ type: 'GAME_STATE', gameState: GameState.RESULT, timeLeft: 0, score: totalScore + points, round: round });
+    }
+  };
+
+  const nextRound = () => {
+    if (round >= MAX_ROUNDS) {
+      setGameState(GameState.GAME_OVER);
+      if (mode === GameMode.REMOTE_HOST) {
+        sendData({ type: 'GAME_STATE', gameState: GameState.GAME_OVER, timeLeft: 0, score: totalScore, round: round });
+      }
+    } else {
+      setRound(prev => prev + 1);
+      startRound();
+    }
+  };
+
+  const handleBackToMenu = () => {
+    // Cleanup PeerJS
+    if (peer) {
+      peer.destroy();
+      setPeer(null);
+    }
+    setConn(null);
+    setIsConnected(false);
+    setConnectionStatus("");
+    setRoomId("");
+    setJoinInput("");
+
+    // Remove room param from URL
+    const url = new URL(window.location.href);
+    url.searchParams.delete('room');
+    window.history.pushState({}, '', url);
+
+    // Reset Game State
+    setMode(GameMode.MENU);
+    setGameState(GameState.IDLE);
+  };
+
+  const handleSaveDrawing = () => {
+    if (canvasRef.current) {
+      const dataUrl = canvasRef.current.getDataUrl();
+      const link = document.createElement('a');
+      link.download = `clay-draw-${currentWord}-${new Date().toISOString().slice(0, 10)}.png`;
+      link.href = dataUrl;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+  };
+
+  // -- Render Components logic migrated --
+
+  // Main UI
+  if (mode === GameMode.MENU) {
+    return <GameMenu
+      onStartGame={startGame}
+      onStartRemoteSetup={() => { setMode(GameMode.REMOTE_HOST); initializeHost(); }}
+    />;
+  }
+
+  if ((mode === GameMode.REMOTE_HOST || mode === GameMode.REMOTE_JOIN) && !isConnected) {
+    return <Lobby
+      mode={mode}
+      roomId={roomId}
+      isConnected={isConnected}
+      connectionStatus={connectionStatus}
+      onStartGame={() => startRound()}
+      onCancel={handleBackToMenu}
+    />;
+  }
+
+  if (gameState === GameState.PREPARING) {
+    // Inline preparing because it's simple enough or extract?
+    // Let's keep inline but clean it up or extract to separate too. 
+    // Actually it's cleaner to keep the main views extracted.
+    // But for now let's just render the old way with cleaner code or create a Preparing component?
+    // I didn't create a Preparing component in the plan explicitly, but it makes sense.
+    // Let's just inline it cleanly here using the styles.
+
+    return (
+      <div className="flex flex-col items-center justify-center min-h-screen p-4 text-clay-text">
+        <div className="clay-card p-10 flex flex-col items-center space-y-6 max-w-lg w-full text-center">
+          <div className="flex justify-between w-full opacity-60 font-bold uppercase text-sm tracking-wider">
+            <span>Round {round}/{MAX_ROUNDS}</span>
+            <span>Score: {totalScore}</span>
+          </div>
+
+          {(mode === GameMode.SINGLE_AI || mode === GameMode.LOCAL_P2P || mode === GameMode.REMOTE_HOST) ? (
+            <>
+              <p className="opacity-80 text-lg">輪到你畫畫了！題目是：</p>
+              <div className="clay-inset py-12 px-12 bg-gray-200 w-full">
+                <h1 className="text-5xl font-black text-clay-text tracking-widest">{currentWord}</h1>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="opacity-80 text-lg">準備猜題！</p>
+              <div className="clay-inset py-12 px-12 bg-gray-200 w-full">
+                <h1 className="text-5xl font-black opacity-50 tracking-widest">
+                  {currentWord.includes('?') ? '?'.repeat(currentWord.length) : '???'}
+                </h1>
+              </div>
+              <p className="opacity-60">等待房主開始作畫...</p>
+            </>
+          )}
+
+          {(mode === GameMode.SINGLE_AI || mode === GameMode.LOCAL_P2P || mode === GameMode.REMOTE_HOST) && (
+            <button
+              onClick={confirmStartDrawing}
+              className="clay-btn bg-green-100 text-green-800 w-full py-4 text-2xl font-black mt-8 hover:brightness-105 active:scale-95 transition-all"
+            >
+              開始作畫！
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (gameState === GameState.GAME_OVER) {
+    return <GameOver totalScore={totalScore} onBackToMenu={handleBackToMenu} />;
+  }
+
+  return (
+    <div className="min-h-screen font-sans text-clay-text bg-clay-bg overflow-hidden select-none">
+
+      {/* Result Overlay */}
+      {gameState === GameState.RESULT && (
+        <GameResult
+          roundScore={roundScore}
+          currentWord={currentWord}
+          onSaveDrawing={handleSaveDrawing}
+          mode={mode}
+          round={round}
+          maxRounds={MAX_ROUNDS}
+          onNextRound={nextRound}
+          onShowGameOver={() => setGameState(GameState.GAME_OVER)}
+        />
+      )}
+
+      {/* Main Game Interface */}
+      <div className="flex flex-col md:flex-row h-screen max-h-screen overflow-hidden max-w-7xl mx-auto md:p-4 gap-4">
+
+        {/* Left Column: Canvas & Tools */}
+        <div className="flex-1 flex flex-col h-full min-h-0 gap-4">
+          {/* Header Info */}
+          <GameHeader
+            mode={mode}
+            roomId={roomId}
+            round={round}
+            maxRounds={MAX_ROUNDS}
+            timeLeft={timeLeft}
+            currentWord={currentWord}
+            totalScore={totalScore}
+            onExit={() => {
+              if (window.confirm("確定要結束遊戲回到主頁嗎？")) {
+                handleBackToMenu();
+              }
+            }}
+          />
+
+          {/* Canvas Container */}
+          <div className="flex-1 clay-card p-2 relative min-h-0 shadow-inner bg-gray-50">
+            <Canvas
+              ref={canvasRef}
+              color={activeColor}
+              tool={activeTool}
+              lineWidth={brushSize}
+              disabled={gameState !== GameState.DRAWING || (mode === GameMode.REMOTE_JOIN)} // Disable canvas for joiner
+              onInteract={handleCanvasInteract}
+            />
+
+            {mode === GameMode.SINGLE_AI && gameState === GameState.DRAWING && (
+              <button
+                onClick={triggerAiGuess}
+                disabled={isAiThinking}
+                className="absolute top-4 right-4 clay-btn w-12 h-12 flex items-center justify-center rounded-full bg-yellow-100/80 hover:scale-110 active:scale-95 transition-all z-10 font-bold text-xs"
+                title="叫 AI 猜"
+              >
+                {isAiThinking ? '...' : '猜'}
+              </button>
+            )}
+          </div>
+
+          {/* Toolbar - Only visible for drawer */}
+          {(mode !== GameMode.REMOTE_JOIN) ? (
+            <div className="flex-none clay-card py-2 px-1 sm:px-3 flex flex-row items-center justify-center gap-1 sm:gap-4 select-none">
+              {/* Colors */}
+              <div className="flex items-center space-x-1 sm:space-x-2">
+                {DRAWING_COLORS.map(color => (
+                  <button
+                    key={color}
+                    onClick={() => { setActiveColor(color); setActiveTool(ToolType.PENCIL); }}
+                    className={`w-8 h-8 sm:w-10 sm:h-10 rounded-full transition-transform border-2 ${activeColor === color && activeTool === ToolType.PENCIL ? 'scale-110 border-white shadow-md z-10' : 'border-transparent hover:scale-105'}`}
+                    style={{ backgroundColor: color, boxShadow: activeColor === color ? '' : 'inset 2px 2px 5px rgba(0,0,0,0.2)' }}
+                  />
+                ))}
+              </div>
+
+              <div className="w-px h-8 bg-gray-300 opacity-50 flex-shrink-0"></div>
+
+              {/* Tools */}
+              <div className="flex items-center space-x-1 sm:space-x-2">
+                <button
+                  onClick={() => { setActiveTool(ToolType.PENCIL); }}
+                  className={`p-2 rounded-xl transition-all ${activeTool === ToolType.PENCIL ? 'bg-white shadow-sm' : 'opacity-50 hover:opacity-100'}`}
+                >
+                  <PencilIcon />
+                </button>
+
+                <button
+                  onClick={() => { setActiveTool(ToolType.ERASER); setActiveColor('#ffffff'); }}
+                  className={`p-2 rounded-xl transition-all ${activeTool === ToolType.ERASER ? 'bg-white shadow-sm' : 'opacity-50 hover:opacity-100'}`}
+                >
+                  <EraserIcon />
+                </button>
+
+                <button
+                  onClick={() => canvasRef.current?.clear()}
+                  className="p-2 rounded-xl opacity-50 hover:opacity-100 hover:bg-red-50 hover:text-red-500 transition-all"
+                >
+                  <TrashIcon />
+                </button>
+              </div>
+
+              <div className="w-px h-8 bg-gray-300 opacity-50 flex-shrink-0"></div>
+
+              {/* Size Slider */}
+              <div className="flex items-center px-2">
+                <input
+                  type="range"
+                  min="1"
+                  max="20"
+                  value={brushSize}
+                  onChange={(e) => setBrushSize(parseInt(e.target.value))}
+                  className="w-20 md:w-32 accent-gray-500"
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="flex-none clay-card py-4 flex items-center justify-center">
+              <p className="opacity-50 font-bold">目前是猜測模式，無法作畫</p>
+            </div>
+          )}
+        </div>
+
+        {/* Right Column: Chat/Guessing */}
+        <div className="h-48 md:h-auto md:w-80 flex-none flex flex-col gap-4 min-h-0">
+          <div className="flex-1 clay-card p-4 overflow-hidden flex flex-col bg-white/50 backdrop-blur-sm">
+            <div className="flex-1 overflow-y-auto space-y-3 pr-2 scrollbar-thin">
+              {chatMessages.length === 0 && (
+                <div className="text-center opacity-30 mt-10 font-bold">
+                  盡情猜測！<br />輸入答案並送出
+                </div>
+              )}
+              {chatMessages.map(msg => (
+                <div key={msg.id} className={`flex flex-col ${msg.sender === 'PLAYER' ? 'items-end' : 'items-start'} animate-fade-in`}>
+                  <div className={`px-4 py-2 rounded-2xl max-w-[90%] text-sm font-bold shadow-sm border border-white/50
+                                ${msg.sender === 'SYSTEM' ? 'bg-gray-200 text-gray-500 text-xs self-center' : ''}
+                                ${msg.sender === 'PLAYER' ? 'bg-blue-100 text-blue-900 rounded-br-none' : ''}
+                                ${msg.sender === 'AI' ? 'bg-purple-100 text-purple-900 rounded-bl-none' : ''}
+                                ${msg.sender === 'OPPONENT' ? 'bg-orange-100 text-orange-900 rounded-bl-none' : ''}
+                                ${msg.isCorrect ? 'bg-green-100 text-green-800 ring-2 ring-green-400' : ''}
+                            `}>
+                    {msg.sender !== 'PLAYER' && msg.sender !== 'SYSTEM' && <span className="text-xs opacity-50 block mb-1">{msg.sender}</span>}
+                    {msg.text}
+                  </div>
+                </div>
+              ))}
+              <div ref={chatEndRef} />
+            </div>
+
+            <form onSubmit={handleManualGuess} className="mt-4 flex gap-2">
+              <input
+                type="text"
+                value={userGuessInput}
+                onChange={(e) => setUserGuessInput(e.target.value)}
+                placeholder={gameState === GameState.DRAWING ? "輸入答案..." : "等待中..."}
+                disabled={gameState !== GameState.DRAWING}
+                className="flex-1 clay-inset px-4 py-2 outline-none focus:ring-2 ring-blue-200 transition-all bg-white/50"
+              />
+              <button
+                type="submit"
+                disabled={!userGuessInput.trim() || gameState !== GameState.DRAWING}
+                className="clay-btn px-4 bg-blue-50 hover:bg-blue-100 text-blue-600 disabled:opacity-50"
+              >
+                送出
+              </button>
+            </form>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  );
+};
+
+export default App;
