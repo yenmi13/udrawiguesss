@@ -206,7 +206,7 @@ const App: React.FC = () => {
     let interval: ReturnType<typeof setInterval>;
 
     // Timer logic for Host (Remote) or Single/Local
-    const isHostOrLocal = mode === GameMode.SINGLE_AI || mode === GameMode.LOCAL_P2P || mode === GameMode.REMOTE_HOST;
+    const isHostOrLocal = mode === GameMode.SINGLE_AI || mode === GameMode.REMOTE_HOST;
 
     if (gameState === GameState.DRAWING && timeLeft > 0 && isHostOrLocal) {
       interval = setInterval(() => {
@@ -501,7 +501,7 @@ const App: React.FC = () => {
             <span>Score: {totalScore}</span>
           </div>
 
-          {(mode === GameMode.SINGLE_AI || mode === GameMode.LOCAL_P2P || mode === GameMode.REMOTE_HOST) ? (
+          {(mode === GameMode.SINGLE_AI || mode === GameMode.REMOTE_HOST) ? (
             <>
               <p className="opacity-80 text-lg">輪到你畫畫了！題目是：</p>
               <div className="clay-inset py-12 px-12 bg-gray-200 w-full">
@@ -520,7 +520,7 @@ const App: React.FC = () => {
             </>
           )}
 
-          {(mode === GameMode.SINGLE_AI || mode === GameMode.LOCAL_P2P || mode === GameMode.REMOTE_HOST) && (
+          {(mode === GameMode.SINGLE_AI || mode === GameMode.REMOTE_HOST) && (
             <button
               onClick={confirmStartDrawing}
               className="clay-btn bg-green-100 text-green-800 w-full py-4 text-2xl font-black mt-8 hover:brightness-105 active:scale-95 transition-all"

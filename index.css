@@ -1,5 +1,18 @@
 @import "tailwindcss";
 
+* {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+}
+
+html, body {
+    width: 100%;
+    height: 100%;
+    overflow-x: hidden;
+    position: fixed;
+    overscroll-behavior: none;
+}
+
 @theme {
     --color-clay-bg: #f0f4f8;
     --color-clay-text: #4a5568;
@@ -88,4 +101,14 @@ body {
         linear-gradient(90deg, rgba(200, 200, 200, 0.3) 1px, transparent 1px);
     background-size: 20px 20px;
     background-position: 0 0, 0 0;
+    background-attachment: fixed;
+}
+
+#root {
+    width: 100%;
+    height: 100vh;
+    height: 100dvh; /* Dynamic viewport height for mobile */
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
 }

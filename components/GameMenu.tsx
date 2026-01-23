@@ -24,20 +24,13 @@ export const GameMenu: React.FC<GameMenuProps> = ({ onStartGame, onStartRemoteSe
                     與 AI 玩
                 </button>
 
-                <button
-                    onClick={() => onStartGame(GameMode.LOCAL_P2P)}
-                    className="clay-btn w-full py-4 px-6 text-xl hover:text-orange-500"
-                >
-                    本地雙人
-                </button>
-
                 <div className="w-full h-px bg-gray-300 my-2 opacity-50"></div>
 
                 <button
                     onClick={onStartRemoteSetup}
-                    className="clay-btn w-full py-3 px-6 text-lg bg-gray-200 hover:text-gray-900"
+                    className="clay-btn w-full py-4 px-6 text-xl hover:text-green-500"
                 >
-                    建立房間 (產生連結)
+                    雙人遊玩
                 </button>
 
                 <p className="text-sm opacity-50 text-center font-bold">或點擊朋友分享的連結加入遊戲</p>

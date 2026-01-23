@@ -1,7 +1,6 @@
 export enum GameMode {
   MENU = 'MENU',
   SINGLE_AI = 'SINGLE_AI', // Player draws, AI guesses
-  LOCAL_P2P = 'LOCAL_P2P', // Pass and Play
   REMOTE_HOST = 'REMOTE_HOST', // Host a game
   REMOTE_JOIN = 'REMOTE_JOIN', // Join a game
 }
