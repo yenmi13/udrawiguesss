@@ -6,8 +6,9 @@
     box-sizing: border-box;
 }
 
-html, body {
-    width: 100vw;
+html,
+body {
+    width: 100%;
     height: 100%;
     overflow-x: hidden;
     overflow-y: hidden;
@@ -53,9 +54,12 @@ html, body {
     }
 
     @keyframes pulse-glow {
-        0%, 100% {
+
+        0%,
+        100% {
             box-shadow: 0 0 10px rgba(59, 130, 246, 0.5);
         }
+
         50% {
             box-shadow: 0 0 20px rgba(59, 130, 246, 0.8);
         }
@@ -111,7 +115,8 @@ body {
 #root {
     width: 100%;
     height: 100vh;
-    height: 100dvh; /* Dynamic viewport height for mobile */
+    height: 100dvh;
+    /* Dynamic viewport height for mobile */
     overflow: hidden;
     -webkit-overflow-scrolling: touch;
     background-image: inherit;
