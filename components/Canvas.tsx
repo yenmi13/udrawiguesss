@@ -12,6 +12,7 @@ interface CanvasProps {
 export interface CanvasHandle {
   clear: () => void;
   getDataUrl: () => string;
+  undo: () => void;
   remoteDrawStart: (x: number, y: number, color: string, tool: ToolType, width: number) => void;
   remoteDrawMove: (x: number, y: number) => void;
   remoteDrawEnd: () => void;
@@ -22,19 +23,51 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(({ color, tool, lineWidth, 
   const [isDrawing, setIsDrawing] = useState(false);
   const [ctx, setCtx] = useState<CanvasRenderingContext2D | null>(null);
   const lastPos = useRef<{ x: number; y: number } | null>(null);
-  
+
   // Remote drawing state
   const remoteLastPos = useRef<{ x: number; y: number } | null>(null);
   const [remoteCtx, setRemoteCtx] = useState<CanvasRenderingContext2D | null>(null);
+
+  // Undo history
+  const historyRef = useRef<string[]>([]);
+  const historyStep = useRef<number>(-1);
+
+  const saveToHistory = () => {
+    if (canvasRef.current) {
+      const dataUrl = canvasRef.current.toDataURL();
+      historyStep.current++;
+      historyRef.current = historyRef.current.slice(0, historyStep.current);
+      historyRef.current.push(dataUrl);
+      // Limit history to 20 steps
+      if (historyRef.current.length > 20) {
+        historyRef.current.shift();
+        historyStep.current--;
+      }
+    }
+  };
 
   useImperativeHandle(ref, () => ({
     clear: () => {
       if (canvasRef.current && ctx) {
         ctx.clearRect(0, 0, canvasRef.current.width, canvasRef.current.height);
+        historyRef.current = [];
+        historyStep.current = -1;
+        saveToHistory();
       }
     },
     getDataUrl: () => {
       return canvasRef.current ? canvasRef.current.toDataURL('image/png') : '';
+    },
+    undo: () => {
+      if (historyStep.current > 0 && canvasRef.current && ctx) {
+        historyStep.current--;
+        const img = new Image();
+        img.src = historyRef.current[historyStep.current];
+        img.onload = () => {
+          ctx.clearRect(0, 0, canvasRef.current!.width, canvasRef.current!.height);
+          ctx.drawImage(img, 0, 0);
+        };
+      }
     },
     // Methods for remote peers to drive this canvas
     remoteDrawStart: (x, y, rColor, rTool, rWidth) => {
@@ -151,7 +184,10 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(({ color, tool, lineWidth, 
   };
 
   const stopDrawing = () => {
-    if (isDrawing && onInteract) onInteract('END', 0, 0); // coords don't matter for END
+    if (isDrawing) {
+      if (onInteract) onInteract('END', 0, 0);
+      saveToHistory();
+    }
     setIsDrawing(false);
     lastPos.current = null;
   };

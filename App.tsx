@@ -10,7 +10,7 @@ import { Lobby } from './components/Lobby';
 import { GameHeader } from './components/GameHeader';
 import { GameResult } from './components/GameResult';
 import { GameOver } from './components/GameOver';
-import { PencilIcon, EraserIcon, TrashIcon } from './components/Icons';
+import { PencilIcon, EraserIcon, TrashIcon, UndoIcon } from './components/Icons';
 
 // Helper to generate a random 4-digit room code
 const generateRoomId = () => Math.floor(1000 + Math.random() * 9000).toString();
@@ -231,8 +231,8 @@ const App: React.FC = () => {
           return nextTime;
         });
 
-        // AI Guessing
-        if (mode === GameMode.SINGLE_AI && timeLeft % 5 === 0 && timeLeft !== 60 && !isAiThinking) {
+        // AI Guessing - More frequent attempts (every 3 seconds)
+        if (mode === GameMode.SINGLE_AI && timeLeft % 3 === 0 && timeLeft !== 60 && !isAiThinking) {
           triggerAiGuess();
         }
 
@@ -538,7 +538,7 @@ const App: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen font-sans text-clay-text bg-clay-bg overflow-hidden select-none">
+    <div className="min-h-screen font-sans text-clay-text overflow-hidden select-none">
 
       {/* Result Overlay */}
       {gameState === GameState.RESULT && (
@@ -632,8 +632,17 @@ const App: React.FC = () => {
                 </button>
 
                 <button
+                  onClick={() => canvasRef.current?.undo()}
+                  className="p-2 rounded-xl opacity-50 hover:opacity-100 hover:bg-blue-50 hover:text-blue-500 transition-all"
+                  title="復原上一步"
+                >
+                  <UndoIcon />
+                </button>
+
+                <button
                   onClick={() => canvasRef.current?.clear()}
                   className="p-2 rounded-xl opacity-50 hover:opacity-100 hover:bg-red-50 hover:text-red-500 transition-all"
+                  title="清空畫布"
                 >
                   <TrashIcon />
                 </button>

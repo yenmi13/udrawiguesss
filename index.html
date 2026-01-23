@@ -4,25 +4,62 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>你畫我來猜 Clay Draw</title>
+  <title>你畫我來猜</title>
   <link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
-  <script type="importmap">
-{
-  "imports": {
-    "react-dom/": "https://esm.sh/react-dom@^19.2.3/",
-    "react/": "https://esm.sh/react@^19.2.3/",
-    "react": "https://esm.sh/react@^19.2.3",
-    "@google/genai": "https://esm.sh/@google/genai@^1.38.0",
-    "peerjs": "https://esm.sh/peerjs@1.5.2"
-  }
-}
-</script>
-  <link rel="stylesheet" href="/index.css">
+  <script>
+    window.global = window;
+    window.onerror = function (msg, url, lineNo, columnNo, error) {
+      var container = document.getElementById('error-container');
+      if (!container) {
+        container = document.createElement('div');
+        container.id = 'error-container';
+        container.style.position = 'fixed';
+        container.style.top = '0';
+        container.style.left = '0';
+        container.style.width = '100%';
+        container.style.backgroundColor = 'rgba(255,0,0,0.9)';
+        container.style.color = 'white';
+        container.style.padding = '20px';
+        container.style.zIndex = '9999';
+        container.style.whiteSpace = 'pre-wrap';
+        container.style.fontFamily = 'monospace';
+        document.body.appendChild(container);
+      }
+      container.innerHTML += '<div>Error: ' + msg + ' at ' + url + ':' + lineNo + '</div><hr>';
+      return false;
+    };
+    window.addEventListener('unhandledrejection', function (event) {
+      var container = document.getElementById('error-container');
+      if (!container) {
+        container = document.createElement('div');
+        container.id = 'error-container';
+        container.style.position = 'fixed';
+        container.style.top = '0';
+        container.style.left = '0';
+        container.style.width = '100%';
+        container.style.backgroundColor = 'rgba(255,0,0,0.9)';
+        container.style.color = 'white';
+        container.style.padding = '20px';
+        container.style.zIndex = '9999';
+        container.style.whiteSpace = 'pre-wrap';
+        container.style.fontFamily = 'monospace';
+        document.body.appendChild(container);
+      }
+      container.innerHTML += '<div>Promise Error: ' + event.reason + '</div><hr>';
+    });
+  </script>
 </head>
 
 <body>
-  <div id="root"></div>
-  <script type="module" src="/index.tsx"></script>
+  <div id="root"
+    style="display: flex; flex-direction: column; justify-content: center; align-items: center; height: 100vh; font-size: 20px; color: #666; gap: 20px;">
+    <div style="width: 60px; height: 60px; border: 5px solid #e0e0e0; border-top-color: #666; border-radius: 50%; animation: spin 1s linear infinite;"></div>
+    <div>載入中...</div>
+    <style>
+      @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+  </div>
+  <script type="module" src="./index.tsx"></script>
 </body>
 
 </html>

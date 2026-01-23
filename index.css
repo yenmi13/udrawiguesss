@@ -34,6 +34,15 @@
             transform: translateY(0);
         }
     }
+
+    @keyframes pulse-glow {
+        0%, 100% {
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.5);
+        }
+        50% {
+            box-shadow: 0 0 20px rgba(59, 130, 246, 0.8);
+        }
+    }
 }
 
 @layer utilities {
@@ -47,6 +56,12 @@
         @apply bg-clay-bg rounded-2xl border border-white/40 font-bold flex items-center justify-center transition-all duration-200;
         box-shadow: 8px 8px 16px #d1d5db,
             -8px -8px 16px #ffffff;
+    }
+
+    .clay-btn:hover:not(:disabled) {
+        transform: translateY(-2px);
+        box-shadow: 10px 10px 20px #d1d5db,
+            -10px -10px 20px #ffffff;
     }
 
     .clay-btn:active:not(:disabled) {
@@ -68,4 +83,9 @@
 
 body {
     @apply bg-clay-bg text-clay-text;
+    background-image:
+        linear-gradient(rgba(200, 200, 200, 0.3) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(200, 200, 200, 0.3) 1px, transparent 1px);
+    background-size: 20px 20px;
+    background-position: 0 0, 0 0;
 }

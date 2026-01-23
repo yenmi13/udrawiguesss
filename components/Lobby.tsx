@@ -52,15 +52,19 @@ export const Lobby: React.FC<LobbyProps> = ({
                     <div className="flex flex-col items-center space-y-4 w-full">
                         <p className="opacity-60">分享此連結給朋友即可加入</p>
 
-                        <div className="flex w-full space-x-2">
-                            <div className="flex-1 clay-inset px-4 py-3 text-sm font-bold opacity-60 overflow-hidden text-ellipsis whitespace-nowrap leading-8 bg-gray-50">
+                        <div className="flex flex-col sm:flex-row w-full gap-2">
+                            <div className="flex-1 clay-inset px-4 py-3 text-xs sm:text-sm font-bold opacity-60 overflow-hidden text-ellipsis whitespace-nowrap leading-8 bg-gray-50">
                                 {window.location.href}
                             </div>
                             <button
                                 onClick={copyInviteLink}
-                                className={`clay-btn px-4 transition-all ${isCopied ? 'bg-green-100 text-green-700' : ''}`}
+                                className={`clay-btn px-6 py-3 transition-all font-bold whitespace-nowrap ${isCopied ? 'bg-green-100 text-green-700' : 'bg-blue-50 text-blue-600'}`}
                             >
-                                {isCopied ? <CheckIcon /> : <CopyIcon />}
+                                {isCopied ? (
+                                    <span className="flex items-center gap-2"><CheckIcon /> 已複製!</span>
+                                ) : (
+                                    <span className="flex items-center gap-2"><CopyIcon /> 複製連結</span>
+                                )}
                             </button>
                         </div>
 
