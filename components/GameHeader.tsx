@@ -25,7 +25,7 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
 }) => {
     return (
         <header className="flex-none clay-card px-4 py-3 flex justify-between items-center relative">
-            <div className="flex items-center space-x-4">
+            <div className="flex items-center space-x-2">
                 {/* Home Button */}
                 <button
                     onClick={onExit}
@@ -34,9 +34,6 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
                 >
                     <HomeIcon />
                 </button>
-
-                <div className="w-px h-8 bg-gray-300 opacity-50"></div>
-
 
                 <div className="w-12 h-12 rounded-full clay-inset flex items-center justify-center font-bold opacity-60">
                     {round}/{maxRounds}
