@@ -44,6 +44,8 @@ const App: React.FC = () => {
   const MAX_ROUNDS = 5;
 
   // Drawing State
+  // New: Determine if "I" am the drawer for this round
+  const [isDrawer, setIsDrawer] = useState<boolean>(false);
   const [activeColor, setActiveColor] = useState<string>(DRAWING_COLORS[0]);
   const [activeTool, setActiveTool] = useState<ToolType>(ToolType.PENCIL);
   const [brushSize, setBrushSize] = useState<number>(5);
@@ -265,18 +267,46 @@ const App: React.FC = () => {
       case 'GUESS':
         handleRemoteGuess(data.text, data.sender);
         break;
+        break;
+      case 'ROUND_START':
+        setRound(data.round);
+        if (data.drawer === 'HOST') {
+          // Host is drawing
+          if (mode === GameMode.REMOTE_HOST) {
+            setIsDrawer(true);
+            // Host already knows the word
+          } else {
+            setIsDrawer(false);
+            setCurrentWord("?".repeat(data.wordLength || 3));
+            addSystemMessage(`回合 ${data.round}：輪到房主畫畫！`);
+          }
+        } else {
+          // Joiner is drawing
+          if (mode === GameMode.REMOTE_HOST) {
+            setIsDrawer(false);
+            setCurrentWord("你是房主 - 猜題中");
+            addSystemMessage(`回合 ${data.round}：輪到對手畫畫！`);
+          } else {
+            setIsDrawer(true);
+            if (data.word) setCurrentWord(data.word);
+            addSystemMessage(`回合 ${data.round}：輪到你畫畫！`);
+          }
+        }
+        setGameState(GameState.DRAWING);
+        setTimeLeft(60);
+        setHasDrawn(false);
+        canvasRef.current?.clear();
+        break;
       case 'GAME_STATE':
         // Sync state from Host to Joiner
         setGameState(data.gameState);
         setTimeLeft(data.timeLeft);
         setTotalScore(data.score);
         setRound(data.round);
-        if (data.wordLength && mode === GameMode.REMOTE_JOIN) {
-          // For joiner, we might only know length initially
-          // But we use currentWord locally to store the length/mask
-          if (data.gameState === GameState.RESULT) {
-            // Do nothing, wait for reveal
-          } else {
+        // Legacy: wordLength handling moved to ROUND_START, keeping for compatibility if needed
+        if (data.wordLength && mode === GameMode.REMOTE_JOIN && gameState !== GameState.DRAWING) {
+          // Only update placeholder if not already set by ROUND_START
+          if (!currentWord || currentWord.indexOf('?') === -1) {
             setCurrentWord("?".repeat(data.wordLength));
           }
         }
@@ -368,8 +398,11 @@ const App: React.FC = () => {
     startRound(GameMode.REMOTE_HOST);
   };
 
-  const startRound = async (overrideMode?: GameMode) => {
+  // Modified startRound for Turn-Based Logic
+  const startRound = async (overrideMode?: GameMode, explicitRound?: number) => {
     const currentMode = overrideMode || mode;
+    const currentRound = explicitRound || round;
+
     setGameState(GameState.PREPARING);
     setRoundScore(0);
     setChatMessages([]);
@@ -386,34 +419,66 @@ const App: React.FC = () => {
     // Fetch word
     try {
       let word = "";
-      if (process.env.API_KEY && currentMode === GameMode.SINGLE_AI && Math.random() > 0.5) {
-        try {
-          word = await generateGameWord();
-        } catch {
-          word = getRandomHardcodedWord(usedWords);
-        }
-      } else {
+      // Simplified word generation for stability
+      try {
+        word = await generateGameWord();
+      } catch {
         word = getRandomHardcodedWord(usedWords);
       }
 
-      setCurrentWord(word);
       setUsedWords(prev => [...prev, word]);
 
-      if (currentMode === GameMode.REMOTE_HOST) {
-        // Tell joiner we are preparing, send word length
-        sendData({
-          type: 'GAME_STATE',
-          gameState: GameState.PREPARING,
-          timeLeft: 60,
-          score: totalScore,
-          round: round,
-          wordLength: word.length
-        });
-      }
+      // Determine Drawer Logic
+      if (currentMode === GameMode.SINGLE_AI) {
+        setCurrentWord(word);
+        setIsDrawer(true);
+        setGameState(GameState.DRAWING); // Immediate start for single player
+      } else if (currentMode === GameMode.REMOTE_HOST) {
+        // Round 1 (Odd) -> Host Draws
+        // Round 2 (Even) -> Joiner Draws
+        const currentDrawer = (currentRound % 2 !== 0) ? 'HOST' : 'JOINER';
 
+        if (currentDrawer === 'HOST') {
+          setIsDrawer(true);
+          setCurrentWord(word);
+          // Notify Joiner: Host is drawing
+          sendData({
+            type: 'ROUND_START',
+            round: currentRound,
+            drawer: 'HOST',
+            wordLength: word.length
+          });
+          addSystemMessage(`回合 ${currentRound}：輪到你畫畫！題目：${word}`);
+        } else {
+          setIsDrawer(false);
+          setCurrentWord(word); // Host stores word for checking answer
+          // Notify Joiner: Joiner is drawing (Send the word!)
+          sendData({
+            type: 'ROUND_START',
+            round: currentRound,
+            drawer: 'JOINER',
+            word: word
+          });
+          addSystemMessage(`回合 ${currentRound}：輪到對手畫畫，題目是：${word}`);
+        }
+
+        // Auto start drawing state after short prep
+        setTimeout(() => {
+          setGameState(GameState.DRAWING);
+          sendData({
+            type: 'GAME_STATE',
+            gameState: GameState.DRAWING,
+            timeLeft: 60,
+            score: totalScore,
+            round: currentRound
+          });
+        }, 2000);
+      }
     } catch (e) {
       const fallback = getRandomHardcodedWord(usedWords);
       setCurrentWord(fallback);
+      setIsDrawer(true);
+      setGameState(GameState.DRAWING);
     }
   };
 
@@ -426,17 +491,9 @@ const App: React.FC = () => {
   };
 
   const confirmStartDrawing = () => {
-    setGameState(GameState.DRAWING);
-    addSystemMessage("遊戲開始！快猜猜看是什麼！");
-    if (mode === GameMode.REMOTE_HOST) {
-      sendData({
-        type: 'GAME_STATE',
-        gameState: GameState.DRAWING,
-        timeLeft: 60,
-        score: totalScore,
-        round: round
-      });
-    }
+    // Deprecated: startRound handles transitioning to DRAWING now automatically
+    // But keeping this if we have a "Ready" step intermediate
+    // For now, let's just ensure state is syncing if needed
   };
 
   // -- Drawing Interaction --
@@ -446,12 +503,11 @@ const App: React.FC = () => {
       setHasDrawn(true);
     }
 
-    if (mode === GameMode.REMOTE_HOST || mode === GameMode.REMOTE_JOIN) {
-      if (mode === GameMode.REMOTE_HOST) {
-        if (type === 'START') sendData({ type: 'DRAW_START', x, y, color: activeColor, tool: activeTool, width: brushSize });
-        if (type === 'MOVE') sendData({ type: 'DRAW_MOVE', x, y });
-        if (type === 'END') sendData({ type: 'DRAW_END' });
-      }
+    // Only send data if I am the drawer and connected
+    if ((mode === GameMode.REMOTE_HOST || mode === GameMode.REMOTE_JOIN) && isDrawer) {
+      if (type === 'START') sendData({ type: 'DRAW_START', x, y, color: activeColor, tool: activeTool, width: brushSize });
+      if (type === 'MOVE') sendData({ type: 'DRAW_MOVE', x, y });
+      if (type === 'END') sendData({ type: 'DRAW_END' });
     }
   };
 
@@ -561,8 +617,8 @@ const App: React.FC = () => {
     };
     setChatMessages(prev => [...prev, message]);
 
-    // If remote, send guess
-    if (mode === GameMode.REMOTE_JOIN) {
+    // If remote, send guess (Only guesser sends guesses)
+    if ((mode === GameMode.REMOTE_JOIN || mode === GameMode.REMOTE_HOST) && !isDrawer) {
       sendData({ type: 'GUESS', text: guess, sender: 'OPPONENT' });
     }
 
@@ -584,6 +640,7 @@ const App: React.FC = () => {
     }]);
 
     if (isCorrect && mode === GameMode.REMOTE_HOST) {
+      // Host handles Win verification
       handleWin();
     }
   };
@@ -608,8 +665,9 @@ const App: React.FC = () => {
         sendData({ type: 'GAME_STATE', gameState: GameState.GAME_OVER, timeLeft: 0, score: totalScore, round: round });
       }
     } else {
-      setRound(prev => prev + 1);
-      startRound();
+      const nextR = round + 1;
+      setRound(nextR);
+      startRound(undefined, nextR);
     }
   };
 
@@ -684,7 +742,7 @@ const App: React.FC = () => {
             <span>Score: {totalScore}</span>
           </div>
 
-          {(mode === GameMode.SINGLE_AI || mode === GameMode.REMOTE_HOST) ? (
+          {(isDrawer) ? (
             <>
               <p className="opacity-80 text-lg">輪到你畫畫了！題目是：</p>
               <div className="clay-inset py-12 px-12 bg-gray-200 w-full">
@@ -703,7 +761,9 @@ const App: React.FC = () => {
             </>
           )}
 
-          {(mode === GameMode.SINGLE_AI || mode === GameMode.REMOTE_HOST) && (
+
+
+          {(isDrawer) && (
             <button
               onClick={confirmStartDrawing}
               className="clay-btn bg-green-100 text-green-800 w-full py-4 text-2xl font-black mt-8 hover:brightness-105 active:scale-95 transition-all"
@@ -766,7 +826,7 @@ const App: React.FC = () => {
               color={activeColor}
               tool={activeTool}
               lineWidth={brushSize}
-              disabled={gameState !== GameState.DRAWING || (mode === GameMode.REMOTE_JOIN)} // Disable canvas for joiner
+              disabled={gameState !== GameState.DRAWING || !isDrawer} // Disable if not my turn
               onInteract={handleCanvasInteract}
             />
 
@@ -783,7 +843,7 @@ const App: React.FC = () => {
           </div>
 
           {/* Toolbar - Only visible for drawer */}
-          {(mode !== GameMode.REMOTE_JOIN) ? (
+          {(isDrawer) ? (
             <div className="flex-none clay-card py-2 px-1 sm:px-3 flex flex-row items-center justify-center gap-1 sm:gap-4 select-none overflow-x-auto box-border">
               {/* Colors */}
               <div className="flex items-center space-x-1 sm:space-x-2">
@@ -866,23 +926,29 @@ const App: React.FC = () => {
               <div ref={chatEndRef} />
             </div>
 
-            <form onSubmit={handleManualGuess} className="mt-4 flex gap-2">
-              <input
-                type="text"
-                value={userGuessInput}
-                onChange={(e) => setUserGuessInput(e.target.value)}
-                placeholder={gameState === GameState.DRAWING ? "輸入答案..." : "等待中..."}
-                disabled={gameState !== GameState.DRAWING}
-                className="flex-1 clay-inset px-4 py-2 outline-none focus:ring-2 ring-blue-200 transition-all bg-white/50"
-              />
-              <button
-                type="submit"
-                disabled={!userGuessInput.trim() || gameState !== GameState.DRAWING}
-                className="clay-btn px-4 bg-blue-50 hover:bg-blue-100 text-blue-600 disabled:opacity-50"
-              >
-                送出
-              </button>
-            </form>
+            {isDrawer ? (
+              <div className="mt-4 p-4 text-center bg-blue-50 clay-card opacity-80">
+                <span className="font-bold text-gray-400">你正在畫畫，等待對方猜題...</span>
+              </div>
+            ) : (
+              <form onSubmit={handleManualGuess} className="mt-4 flex gap-2">
+                <input
+                  type="text"
+                  value={userGuessInput}
+                  onChange={(e) => setUserGuessInput(e.target.value)}
+                  placeholder={gameState === GameState.DRAWING ? "輸入答案..." : "等待中..."}
+                  disabled={gameState !== GameState.DRAWING}
+                  className="flex-1 clay-inset px-4 py-2 outline-none focus:ring-2 ring-blue-200 transition-all bg-white/50"
+                />
+                <button
+                  type="submit"
+                  disabled={!userGuessInput.trim() || gameState !== GameState.DRAWING}
+                  className="clay-btn px-4 bg-blue-50 hover:bg-blue-100 text-blue-600 disabled:opacity-50"
+                >
+                  送出
+                </button>
+              </form>
+            )}
           </div>
         </div>
 
