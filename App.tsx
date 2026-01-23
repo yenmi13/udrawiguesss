@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import Peer, { DataConnection } from 'peerjs';
 import Canvas, { CanvasHandle } from './components/Canvas';
 import { GameMode, GameState, ToolType, DRAWING_COLORS, ChatMessage, PeerData } from './types';
@@ -67,6 +67,18 @@ const App: React.FC = () => {
   const handleRemoteDataRef = useRef<(data: PeerData) => void>(() => { });
   const [aiGuessedWords, setAiGuessedWords] = useState<Set<string>>(new Set());
   const chatEndRef = useRef<HTMLDivElement>(null);
+
+  // Derived state for Drawer identity based on Round number
+  // Round 1 (Odd) -> Host Draws, Round 2 (Even) -> Joiner Draws
+  const isRoundBasedDrawer = useMemo(() => {
+    if (mode === GameMode.SINGLE_AI) return true;
+    if (mode === GameMode.REMOTE_HOST) return round % 2 !== 0; // Host draws odd
+    if (mode === GameMode.REMOTE_JOIN) return round % 2 === 0; // Joiner draws even
+    return false;
+  }, [mode, round]);
+
+  // Use this for UI rendering instead of the potentially flaky isDrawer state
+  const isEffectiveDrawer = isRoundBasedDrawer;
 
   // Refs to avoid useEffect dependency issues (prevent infinite re-render)
   const timeLeftRef = useRef(timeLeft);
@@ -517,7 +529,7 @@ const App: React.FC = () => {
     }
 
     // Only send data if I am the drawer and connected
-    if ((mode === GameMode.REMOTE_HOST || mode === GameMode.REMOTE_JOIN) && isDrawer) {
+    if ((mode === GameMode.REMOTE_HOST || mode === GameMode.REMOTE_JOIN) && isEffectiveDrawer) {
       if (type === 'START') sendData({ type: 'DRAW_START', x, y, color: activeColor, tool: activeTool, width: brushSize });
       if (type === 'MOVE') sendData({ type: 'DRAW_MOVE', x, y });
       if (type === 'END') sendData({ type: 'DRAW_END' });
@@ -812,7 +824,7 @@ const App: React.FC = () => {
       )}
 
       {/* Main Game Interface */}
-      <div className="flex flex-col md:flex-row flex-1 overflow-hidden md:max-w-7xl md:mx-auto w-full p-2 md:p-4 gap-2 md:gap-4 box-border">
+      <div className="flex flex-col md:flex-row flex-1 overflow-hidden md:max-w-7xl md:mx-auto w-full p-1 md:p-4 gap-2 md:gap-4 box-border">
 
         {/* Left Column: Canvas & Tools */}
         <div className="flex-1 flex flex-col h-full min-h-0 gap-4">
@@ -823,7 +835,7 @@ const App: React.FC = () => {
             round={round}
             maxRounds={MAX_ROUNDS}
             timeLeft={timeLeft}
-            currentWord={currentWord}
+            currentWord={(isEffectiveDrawer || gameState === GameState.RESULT) ? currentWord : (currentWord.length + " 個字")}
             totalScore={totalScore}
             onExit={() => {
               if (window.confirm("確定要結束遊戲回到主頁嗎？")) {
@@ -839,7 +851,7 @@ const App: React.FC = () => {
               color={activeColor}
               tool={activeTool}
               lineWidth={brushSize}
-              disabled={gameState !== GameState.DRAWING || !isDrawer} // Disable if not my turn
+              disabled={gameState !== GameState.DRAWING || !isEffectiveDrawer} // Disable if not my turn
               onInteract={handleCanvasInteract}
             />
 
@@ -856,7 +868,7 @@ const App: React.FC = () => {
           </div>
 
           {/* Toolbar - Only visible for drawer */}
-          {(isDrawer) ? (
+          {(isEffectiveDrawer) ? (
             <div className="flex-none clay-card py-2 px-1 sm:px-3 flex flex-row items-center justify-center gap-1 sm:gap-4 select-none overflow-x-auto box-border">
               {/* Colors */}
               <div className="flex items-center space-x-1 sm:space-x-2">
@@ -975,7 +987,7 @@ const App: React.FC = () => {
                 <button
                   type="submit"
                   disabled={!userGuessInput.trim() || gameState !== GameState.DRAWING}
-                  className="clay-btn px-4 bg-blue-50 hover:bg-blue-100 text-blue-600 disabled:opacity-50"
+                  className="clay-btn px-4 bg-blue-50 hover:bg-blue-100 text-blue-600 disabled:opacity-50 whitespace-nowrap flex-shrink-0"
                 >
                   送出
                 </button>

@@ -44,16 +44,8 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
             </div>
 
             {/* Word Display */}
-            <div className="clay-inset px-6 py-2 bg-gray-200 min-w-[150px] text-center">
-                {(mode === GameMode.SINGLE_AI || mode === GameMode.REMOTE_HOST) ? (
-                    <h1 className="text-xl font-black">{currentWord}</h1>
-                ) : (
-                    <div className="flex space-x-2 justify-center items-center h-full">
-                        <span className="text-xl font-black opacity-75">
-                            {currentWord.length || '?'} 個字
-                        </span>
-                    </div>
-                )}
+            <div className="clay-inset px-6 py-2 bg-gray-200 min-w-0 flex-1 mx-2 text-center overflow-hidden">
+                <h1 className="text-xl font-black truncate">{currentWord}</h1>
             </div>
 
             <div className="flex flex-col items-end">
