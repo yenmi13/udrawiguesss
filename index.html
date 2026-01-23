@@ -48,14 +48,21 @@
       container.innerHTML += '<div>Promise Error: ' + event.reason + '</div><hr>';
     });
   </script>
-  <script type="module" crossorigin src="/udrawiguesss/assets/index-BYNtHMU3.js"></script>
-  <link rel="stylesheet" crossorigin href="/udrawiguesss/assets/index-BxjZZoQV.css">
+  <script type="module" crossorigin src="/udrawiguesss/assets/index-S4_qEYdC.js"></script>
+  <link rel="modulepreload" crossorigin href="/udrawiguesss/assets/vendor-react-OskAq2oX.js">
+  <link rel="modulepreload" crossorigin href="/udrawiguesss/assets/vendor-peer-7wIhpUcb.js">
+  <link rel="modulepreload" crossorigin href="/udrawiguesss/assets/vendor-ai-BCfab8Gs.js">
+  <link rel="stylesheet" crossorigin href="/udrawiguesss/assets/index-CMjE_q9n.css">
 </head>
 
 <body>
   <div id="root"
-    style="display: flex; justify-content: center; align-items: center; height: 100vh; font-size: 20px; color: #666;">
-    載入中... (若停留太久請嘗試重新整理)
+    style="display: flex; flex-direction: column; justify-content: center; align-items: center; height: 100vh; font-size: 20px; color: #666; gap: 20px;">
+    <div style="width: 60px; height: 60px; border: 5px solid #e0e0e0; border-top-color: #666; border-radius: 50%; animation: spin 1s linear infinite;"></div>
+    <div>載入中...</div>
+    <style>
+      @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
   </div>
 </body>
 
