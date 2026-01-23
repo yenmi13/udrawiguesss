@@ -390,24 +390,23 @@ const App: React.FC = () => {
     const result = await guessDrawing(dataUrl, currentWord);
     setIsAiThinking(false);
 
-    // AI entertainment mode: intentionally make wrong guesses first
-    let shouldGuessCorrectly = result.isCorrect;
-
-    if (!aiGuessedCorrectly && result.isCorrect && aiWrongGuessesLeft === 0) {
-      // Randomly decide how many wrong guesses to make (1-3)
-      const wrongGuesses = Math.floor(Math.random() * 3) + 1;
+    // AI entertainment mode: ALWAYS make 2-3 wrong guesses first, then answer correctly
+    if (!aiGuessedCorrectly && aiWrongGuessesLeft === 0) {
+      // Force AI to make 2-3 wrong guesses no matter what
+      const wrongGuesses = Math.floor(Math.random() * 2) + 2; // 2-3 wrong guesses
       setAiWrongGuessesLeft(wrongGuesses);
-      shouldGuessCorrectly = false;
     }
 
     let displayGuess = result.guess;
-    let isCorrectGuess = shouldGuessCorrectly;
+    let isCorrectGuess = false;
 
-    if (!shouldGuessCorrectly && aiWrongGuessesLeft > 0) {
-      // Generate a similar wrong guess based on the correct word
+    if (aiWrongGuessesLeft > 0) {
+      // AI is making wrong guesses
       displayGuess = generateSimilarWrongGuess(currentWord);
       setAiWrongGuessesLeft(prev => prev - 1);
-    } else if (aiWrongGuessesLeft === 0 && result.isCorrect) {
+    } else if (aiWrongGuessesLeft === 0 && !aiGuessedCorrectly) {
+      // All wrong guesses done, now answer correctly
+      displayGuess = currentWord;
       isCorrectGuess = true;
       setAiGuessedCorrectly(true);
     }
@@ -415,7 +414,7 @@ const App: React.FC = () => {
     const message: ChatMessage = {
       id: Date.now().toString(),
       sender: 'AI',
-      text: `${displayGuess} ${result.funComment ? `(${result.funComment})` : ''}`,
+      text: `${displayGuess} ${result.funComment && !isCorrectGuess ? `(${result.funComment})` : ''}`,
       isCorrect: isCorrectGuess
     };
     setChatMessages(prev => [...prev, message]);
