@@ -640,7 +640,7 @@ const App: React.FC = () => {
       )}
 
       {/* Main Game Interface */}
-      <div className="flex flex-col md:flex-row flex-1 overflow-hidden max-w-7xl mx-auto w-full md:p-4 gap-4">
+      <div className="flex flex-col md:flex-row flex-1 overflow-hidden max-w-7xl mx-auto w-full p-2 md:p-4 gap-2 md:gap-4">
 
         {/* Left Column: Canvas & Tools */}
         <div className="flex-1 flex flex-col h-full min-h-0 gap-4">
@@ -755,7 +755,7 @@ const App: React.FC = () => {
         </div>
 
         {/* Right Column: Chat/Guessing */}
-        <div className="h-48 md:h-auto md:w-80 flex-none flex flex-col gap-4 min-h-0">
+        <div className="h-32 md:h-auto md:w-80 flex-none flex flex-col gap-4 min-h-0 min-w-0">
           <div className="flex-1 clay-card p-4 overflow-hidden flex flex-col bg-white/50 backdrop-blur-sm">
             <div className="flex-1 overflow-y-auto space-y-3 pr-2 scrollbar-thin">
               {chatMessages.length === 0 && (
