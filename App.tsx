@@ -578,7 +578,7 @@ const App: React.FC = () => {
     // Let's just inline it cleanly here using the styles.
 
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen p-4 text-clay-text">
+      <div className="flex flex-col items-center justify-center h-dvh p-4 text-clay-text overflow-hidden">
         <div className="clay-card p-10 flex flex-col items-center space-y-6 max-w-lg w-full text-center">
           <div className="flex justify-between w-full opacity-60 font-bold uppercase text-sm tracking-wider">
             <span>Round {round}/{MAX_ROUNDS}</span>
@@ -622,7 +622,7 @@ const App: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen font-sans text-clay-text overflow-hidden select-none">
+    <div className="h-dvh font-sans text-clay-text overflow-hidden select-none flex flex-col">
 
       {/* Result Overlay */}
       {gameState === GameState.RESULT && (
@@ -640,7 +640,7 @@ const App: React.FC = () => {
       )}
 
       {/* Main Game Interface */}
-      <div className="flex flex-col md:flex-row h-screen max-h-screen overflow-hidden max-w-7xl mx-auto md:p-4 gap-4">
+      <div className="flex flex-col md:flex-row flex-1 overflow-hidden max-w-7xl mx-auto w-full md:p-4 gap-4">
 
         {/* Left Column: Canvas & Tools */}
         <div className="flex-1 flex flex-col h-full min-h-0 gap-4">

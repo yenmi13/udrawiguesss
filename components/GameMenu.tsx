@@ -8,7 +8,7 @@ interface GameMenuProps {
 
 export const GameMenu: React.FC<GameMenuProps> = ({ onStartGame, onStartRemoteSetup }) => {
     return (
-        <div className="flex flex-col items-center justify-center min-h-screen p-4 space-y-8 animate-fade-in text-clay-text">
+        <div className="flex flex-col items-center justify-center h-dvh p-4 space-y-8 animate-fade-in text-clay-text overflow-hidden">
             <div className="text-center space-y-4">
                 <h1 className="text-5xl md:text-7xl font-black tracking-wider drop-shadow-sm text-clay-text">
                     你畫我來猜

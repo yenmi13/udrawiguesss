@@ -42,7 +42,7 @@ export const Lobby: React.FC<LobbyProps> = ({
     };
 
     return (
-        <div className="flex flex-col items-center justify-center min-h-screen p-4 text-clay-text">
+        <div className="flex flex-col items-center justify-center h-dvh p-4 text-clay-text overflow-hidden">
             <div className="clay-card p-10 flex flex-col items-center space-y-6 max-w-lg w-full text-center">
                 <h2 className="text-2xl font-bold opacity-80">
                     {mode === GameMode.REMOTE_HOST ? "邀請朋友" : "連線中..."}
