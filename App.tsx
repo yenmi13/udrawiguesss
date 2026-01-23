@@ -322,10 +322,9 @@ const App: React.FC = () => {
         setTimeLeft(data.timeLeft);
         setTotalScore(data.score);
         setRound(data.round);
-        // Legacy: wordLength handling moved to ROUND_START, keeping for compatibility if needed
-        if (data.wordLength && mode === GameMode.REMOTE_JOIN && gameState !== GameState.DRAWING) {
-          // Only update placeholder if not already set by ROUND_START
-          if (!currentWord || currentWord.indexOf('?') === -1) {
+        // Fix "0 length" bug: Sync word placeholder if missing
+        if (data.wordLength && mode === GameMode.REMOTE_JOIN) {
+          if (!currentWord || currentWord.length !== data.wordLength || currentWord === "") {
             setCurrentWord("?".repeat(data.wordLength));
           }
         }
@@ -337,7 +336,7 @@ const App: React.FC = () => {
         break;
       case 'WORD_REVEAL':
         setCurrentWord(data.word);
-        if (mode === GameMode.REMOTE_JOIN) {
+        if (mode === GameMode.REMOTE_JOIN && gameState !== GameState.RESULT && !data.word?.includes('?')) {
           addSystemMessage(`答案是：${data.word}`);
         }
         break;
@@ -376,7 +375,8 @@ const App: React.FC = () => {
               gameState: GameState.DRAWING,
               timeLeft: nextTime,
               score: totalScoreRef.current,
-              round: roundRef.current
+              round: roundRef.current,
+              wordLength: currentWord.length // Sync word length to fix "0 length" bug
             });
           }
 
@@ -495,7 +495,8 @@ const App: React.FC = () => {
             gameState: GameState.DRAWING,
             timeLeft: 60,
             score: totalScore,
-            round: currentRound
+            round: currentRound,
+            wordLength: word.length // Initial sync
           });
         }, 2000);
       }
@@ -680,6 +681,11 @@ const App: React.FC = () => {
     if (mode === GameMode.REMOTE_HOST) {
       sendData({ type: 'WORD_REVEAL', word: currentWord });
       sendData({ type: 'GAME_STATE', gameState: GameState.RESULT, timeLeft: 0, score: totalScore + points, round: round });
+
+      // Auto Next Round after 3 seconds
+      setTimeout(() => {
+        nextRound();
+      }, 3000);
     }
   };
 
@@ -917,24 +923,7 @@ const App: React.FC = () => {
                 </button>
               </div>
 
-              <div className="w-px h-8 bg-gray-300 opacity-50 flex-shrink-0"></div>
 
-              <button
-                onClick={() => {
-                  if (window.confirm("確定要判定對方答對嗎？這將結束本回合。")) {
-                    if (mode === GameMode.REMOTE_HOST) {
-                      handleWin();
-                    } else {
-                      sendData({ type: 'FORCE_WIN' });
-                    }
-                  }
-                }}
-                className="clay-btn px-3 py-1 bg-green-100 text-green-700 hover:bg-green-200 text-sm font-bold flex items-center gap-1 active:scale-95 transition-all"
-                title="強制判定對方答對"
-              >
-                <span>✅</span>
-                <span className="hidden sm:inline">有人答對了</span>
-              </button>
 
             </div>
           ) : (
