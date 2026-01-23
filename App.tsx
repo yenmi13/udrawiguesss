@@ -41,6 +41,7 @@ const App: React.FC = () => {
   const [activeColor, setActiveColor] = useState<string>(DRAWING_COLORS[0]);
   const [activeTool, setActiveTool] = useState<ToolType>(ToolType.PENCIL);
   const [brushSize, setBrushSize] = useState<number>(5);
+  const [hasDrawn, setHasDrawn] = useState<boolean>(false);
   const canvasRef = useRef<CanvasHandle>(null);
 
   // Chat / Guessing State
@@ -49,6 +50,7 @@ const App: React.FC = () => {
   const [isAiThinking, setIsAiThinking] = useState<boolean>(false);
   const [aiGuessedCorrectly, setAiGuessedCorrectly] = useState<boolean>(false);
   const [aiWrongGuessesLeft, setAiWrongGuessesLeft] = useState<number>(0);
+  const [aiGuessedWords, setAiGuessedWords] = useState<Set<string>>(new Set());
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   // Scroll chat to bottom
@@ -233,8 +235,8 @@ const App: React.FC = () => {
           return nextTime;
         });
 
-        // AI Guessing - More frequent attempts (every 3 seconds)
-        if (mode === GameMode.SINGLE_AI && timeLeft % 3 === 0 && timeLeft !== 60 && !isAiThinking) {
+        // AI Guessing - Only if user has drawn something (every 3 seconds)
+        if (mode === GameMode.SINGLE_AI && hasDrawn && timeLeft % 3 === 0 && timeLeft !== 60 && !isAiThinking) {
           triggerAiGuess();
         }
 
@@ -276,6 +278,7 @@ const App: React.FC = () => {
     setTimeLeft(60);
     setAiGuessedCorrectly(false);
     setAiWrongGuessesLeft(0);
+    setAiGuessedWords(new Set());
 
     if (currentMode === GameMode.REMOTE_HOST) {
       sendData({ type: 'CLEAR' });
@@ -339,6 +342,11 @@ const App: React.FC = () => {
 
   // -- Drawing Interaction --
   const handleCanvasInteract = (type: 'START' | 'MOVE' | 'END', x: number, y: number) => {
+    // Mark that user has drawn something
+    if (type === 'START' && !hasDrawn) {
+      setHasDrawn(true);
+    }
+
     if (mode === GameMode.REMOTE_HOST || mode === GameMode.REMOTE_JOIN) {
       if (mode === GameMode.REMOTE_HOST) {
         if (type === 'START') sendData({ type: 'DRAW_START', x, y, color: activeColor, tool: activeTool, width: brushSize });
@@ -351,35 +359,51 @@ const App: React.FC = () => {
   // Helper function to generate a similar wrong guess based on the correct word
   const generateSimilarWrongGuess = (correctWord: string): string => {
     const wordCategories: { [key: string]: string[] } = {
-      '貓': ['狗', '老鼠', '兔子'],
-      '狗': ['貓', '狼', '熊'],
-      '魚': ['蝦', '烏賊', '螃蟹'],
-      '鳥': ['蝴蝶', '蜜蜂', '烏鴉'],
-      '兔子': ['松鼠', '刺蝟', '貓'],
-      '蘋果': ['橙子', '梨', '香蕉'],
-      '香蕉': ['橙子', '檸檬', '蘋果'],
-      '蛋糕': ['派', '冰淇淋', '餅乾'],
-      '壽司': ['飯團', '春卷', '湯圓'],
-      '太陽': ['月亮', '星星', '雲'],
-      '月亮': ['太陽', '星星', '雲'],
-      '星星': ['月亮', '太陽', '鑽石'],
-      '樹': ['花', '草', '灌木'],
-      '花': ['草', '樹葉', '玫瑰'],
-      '草': ['樹', '灌木', '花'],
-      '房子': ['城堡', '教堂', '帳篷'],
-      '車': ['公車', '火車', '飛機'],
-      '飛機': ['直升機', '火箭', '鳥'],
-      '船': ['帆船', '潛艇', '獨木舟'],
-      '心': ['星星', '鑽石', '王冠'],
-      '王冠': ['帽子', '皇冠', '寶石'],
-      '滅火器': ['垃圾桶', '郵筒', '罐子']
+      '貓': ['狗', '老鼠', '兔子', '獅子', '老虎'],
+      '狗': ['貓', '狼', '熊', '豹', '馬'],
+      '魚': ['蝦', '烏賊', '螃蟹', '貝殼', '海星'],
+      '鳥': ['蝴蝶', '蜜蜂', '烏鴉', '鶴', '鴨'],
+      '兔子': ['松鼠', '刺蝟', '貓', '狐狸', '浣熊'],
+      '蘋果': ['橙子', '梨', '香蕉', '葡萄', '檸檬'],
+      '香蕉': ['橙子', '檸檬', '蘋果', '草莓', '葡萄'],
+      '蛋糕': ['派', '冰淇淋', '餅乾', '甜甜圈', '巧克力'],
+      '壽司': ['飯團', '春卷', '湯圓', '水餃', '年糕'],
+      '太陽': ['月亮', '星星', '雲', '彩虹', '閃電'],
+      '月亮': ['太陽', '星星', '雲', '彩虹', '流星'],
+      '星星': ['月亮', '太陽', '鑽石', '寶石', '金幣'],
+      '樹': ['花', '草', '灌木', '仙人掌', '松樹'],
+      '花': ['草', '樹葉', '玫瑰', '向日葵', '蓮花'],
+      '草': ['樹', '灌木', '花', '蕨類', '香蕉樹'],
+      '房子': ['城堡', '教堂', '帳篷', '小屋', '塔'],
+      '車': ['公車', '火車', '飛機', '船', '摩托車'],
+      '飛機': ['直升機', '火箭', '鳥', '熱氣球', '無人機'],
+      '船': ['帆船', '潛艇', '獨木舟', '筏', '遊艇'],
+      '心': ['星星', '鑽石', '王冠', '玫瑰', '愛心'],
+      '王冠': ['帽子', '皇冠', '寶石', '金牌', '王杖'],
+      '滅火器': ['垃圾桶', '郵筒', '罐子', '桶子', '瓶子'],
+      '闔簾': ['窗簾', '門簾', '布簾', '竹簾', '紗簾'],
+      '門': ['窗', '牆', '樓梯', '電梯', '走廊'],
+      '窗': ['門', '牆', '簾子', '百葉窗', '窗簾']
     };
 
-    const similar = wordCategories[correctWord];
-    if (similar && similar.length > 0) {
-      return similar[Math.floor(Math.random() * similar.length)];
+    let similar = wordCategories[correctWord];
+    if (!similar) {
+      // 如果沒有特定分類，使用通用清單
+      similar = ['星星', '月亮', '太陽', '樹', '花', '魚', '鳥', '貓', '狗', '房子', '車', '飛機'];
     }
-    return ['星星', '月亮', '太陽', '樹', '花', '魚', '鳥', '貓', '狗'][Math.floor(Math.random() * 9)];
+
+    // 找一個還沒猜過的詞
+    const available = similar.filter(w => !aiGuessedWords.has(w));
+    if (available.length > 0) {
+      const guess = available[Math.floor(Math.random() * available.length)];
+      setAiGuessedWords(prev => new Set([...prev, guess]));
+      return guess;
+    }
+
+    // 如果全部都猜過了，隨機選一個
+    const guess = similar[Math.floor(Math.random() * similar.length)];
+    setAiGuessedWords(prev => new Set([...prev, guess]));
+    return guess;
   };
 
   // -- AI Guessing --
