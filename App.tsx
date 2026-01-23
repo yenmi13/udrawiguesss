@@ -4,7 +4,7 @@ import Swal from 'sweetalert2';
 import Canvas, { CanvasHandle } from './components/Canvas';
 import { GameMode, GameState, ToolType, DRAWING_COLORS, ChatMessage, PeerData } from './types';
 import { generateGameWord, guessDrawing } from './services/gemini';
-import { getRandomHardcodedWord } from './constants';
+import { getRandomHardcodedWord, getShuffledWords } from './constants';
 
 import { GameMenu } from './components/GameMenu';
 import { Lobby } from './components/Lobby';
@@ -37,12 +37,14 @@ const App: React.FC = () => {
   // Game Data
   const [currentWord, setCurrentWord] = useState<string>("");
   const [usedWords, setUsedWords] = useState<string[]>([]);
+  const [shuffledWords, setShuffledWords] = useState<string[]>([]);
+  const [wordIndex, setWordIndex] = useState<number>(0);
 
   const [timeLeft, setTimeLeft] = useState<number>(180);
   const [totalScore, setTotalScore] = useState<number>(0);
   const [roundScore, setRoundScore] = useState<number>(0);
   const [round, setRound] = useState<number>(1);
-  const MAX_ROUNDS = 5;
+  const MAX_ROUNDS = 20;
 
   // Drawing State
   // New: Determine if "I" am the drawer for this round
@@ -459,6 +461,8 @@ const App: React.FC = () => {
     // Host Logic to start game
     setTotalScore(0);
     setUsedWords([]);
+    setShuffledWords(getShuffledWords());
+    setWordIndex(0);
     setRound(1);
     startRound(GameMode.REMOTE_HOST);
   };
@@ -481,14 +485,20 @@ const App: React.FC = () => {
       sendData({ type: 'CLEAR' });
     }
 
-    // Fetch word
+    // Fetch word from shuffled list or generate
     try {
       let word = "";
-      // Simplified word generation for stability
-      try {
-        word = await generateGameWord();
-      } catch {
-        word = getRandomHardcodedWord(usedWords);
+      // Use shuffled word list for consistent random order
+      if (shuffledWords.length > 0 && wordIndex < shuffledWords.length) {
+        word = shuffledWords[wordIndex];
+        setWordIndex(prev => prev + 1);
+      } else {
+        // Fallback: try API or random
+        try {
+          word = await generateGameWord();
+        } catch {
+          word = getRandomHardcodedWord(usedWords);
+        }
       }
 
       setUsedWords(prev => [...prev, word]);
@@ -552,6 +562,8 @@ const App: React.FC = () => {
     setMode(selectedMode);
     setTotalScore(0);
     setUsedWords([]);
+    setShuffledWords(getShuffledWords());
+    setWordIndex(0);
     setRound(1);
     startRound(selectedMode);
   };

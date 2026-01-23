@@ -32,6 +32,21 @@ export const HARDCODED_WORDS = [
   "圖書館", "電影院", "餐廳", "飯店", "機場", "車站", "橋", "塔", "城堡", "金字塔"
 ];
 
+// Fisher-Yates shuffle algorithm
+const shuffleArray = <T>(array: T[]): T[] => {
+  const shuffled = [...array];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
+};
+
+// Get a shuffled copy of all words for a new game session
+export const getShuffledWords = (): string[] => {
+  return shuffleArray(HARDCODED_WORDS);
+};
+
 export const getRandomHardcodedWord = (excludeWords: string[] = []) => {
   const availableWords = HARDCODED_WORDS.filter(w => !excludeWords.includes(w));
   if (availableWords.length === 0) return HARDCODED_WORDS[0];
