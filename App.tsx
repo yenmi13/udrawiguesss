@@ -58,6 +58,13 @@ const App: React.FC = () => {
   const [isAiThinking, setIsAiThinking] = useState<boolean>(false);
   const [aiGuessedCorrectly, setAiGuessedCorrectly] = useState<boolean>(false);
   const [aiWrongGuessesLeft, setAiWrongGuessesLeft] = useState<number>(0);
+
+  // Ref to avoid closure stale state in PeerJS callbacks
+  // We need to define handleRemoteData before using it in the ref, but refs execute later.
+  // Actually, handleRemoteData is defined below. 
+  // Wait, in functional components, variables are scoped. 
+  // I need to define the ref first, then assign it.
+  const handleRemoteDataRef = useRef<(data: PeerData) => void>(() => { });
   const [aiGuessedWords, setAiGuessedWords] = useState<Set<string>>(new Set());
   const chatEndRef = useRef<HTMLDivElement>(null);
 
@@ -229,7 +236,7 @@ const App: React.FC = () => {
   const setupConnectionHandlers = (connection: DataConnection) => {
     connection.on('data', (data: any) => {
       const payload = data as PeerData;
-      handleRemoteData(payload);
+      handleRemoteDataRef.current(payload);
     });
 
     connection.on('close', () => {
@@ -311,6 +318,11 @@ const App: React.FC = () => {
           }
         }
         break;
+      case 'FORCE_WIN':
+        if (mode === GameMode.REMOTE_HOST) {
+          handleWin();
+        }
+        break;
       case 'WORD_REVEAL':
         setCurrentWord(data.word);
         if (mode === GameMode.REMOTE_JOIN) {
@@ -329,6 +341,7 @@ const App: React.FC = () => {
         break;
     }
   };
+  handleRemoteDataRef.current = handleRemoteData;
 
   // -- Game Logic --
 
@@ -459,7 +472,7 @@ const App: React.FC = () => {
             drawer: 'JOINER',
             word: word
           });
-          addSystemMessage(`回合 ${currentRound}：輪到對手畫畫，題目是：${word}`);
+          addSystemMessage(`回合 ${currentRound}：輪到對手畫畫！`);
         }
 
         // Auto start drawing state after short prep
@@ -891,6 +904,25 @@ const App: React.FC = () => {
                   <TrashIcon />
                 </button>
               </div>
+
+              <div className="w-px h-8 bg-gray-300 opacity-50 flex-shrink-0"></div>
+
+              <button
+                onClick={() => {
+                  if (window.confirm("確定要判定對方答對嗎？這將結束本回合。")) {
+                    if (mode === GameMode.REMOTE_HOST) {
+                      handleWin();
+                    } else {
+                      sendData({ type: 'FORCE_WIN' });
+                    }
+                  }
+                }}
+                className="clay-btn px-3 py-1 bg-green-100 text-green-700 hover:bg-green-200 text-sm font-bold flex items-center gap-1 active:scale-95 transition-all"
+                title="強制判定對方答對"
+              >
+                <span>✅</span>
+                <span className="hidden sm:inline">有人答對了</span>
+              </button>
 
             </div>
           ) : (

@@ -55,5 +55,6 @@ export type PeerData =
   | { type: 'GAME_STATE'; gameState: GameState; wordLength?: number; timeLeft: number; score: number; round: number }
   | { type: 'WORD_REVEAL'; word: string }
   | { type: 'ROUND_START'; round: number; drawer: 'HOST' | 'JOINER'; word?: string; wordLength?: number }
+  | { type: 'FORCE_WIN' }
   | { type: 'PING' }
   | { type: 'PONG' };
