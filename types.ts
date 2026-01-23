@@ -52,7 +52,7 @@ export type PeerData =
   | { type: 'DRAW_END' }
   | { type: 'CLEAR' }
   | { type: 'GUESS'; text: string; sender: string }
-  | { type: 'GAME_STATE'; gameState: GameState; wordLength?: number; timeLeft: number; score: number; round: number }
+  | { type: 'GAME_STATE'; gameState: GameState; wordLength?: number; timeLeft: number; score: number; round: number; word?: string }
   | { type: 'WORD_REVEAL'; word: string }
   | { type: 'ROUND_START'; round: number; drawer: 'HOST' | 'JOINER'; word?: string; wordLength?: number }
   | { type: 'FORCE_WIN' }

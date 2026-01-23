@@ -37,7 +37,7 @@ const App: React.FC = () => {
   const [currentWord, setCurrentWord] = useState<string>("");
   const [usedWords, setUsedWords] = useState<string[]>([]);
 
-  const [timeLeft, setTimeLeft] = useState<number>(60);
+  const [timeLeft, setTimeLeft] = useState<number>(180);
   const [totalScore, setTotalScore] = useState<number>(0);
   const [roundScore, setRoundScore] = useState<number>(0);
   const [round, setRound] = useState<number>(1);
@@ -312,7 +312,7 @@ const App: React.FC = () => {
           }
         }
         setGameState(GameState.DRAWING);
-        setTimeLeft(60);
+        setTimeLeft(180);
         setHasDrawn(false);
         canvasRef.current?.clear();
         break;
@@ -327,6 +327,11 @@ const App: React.FC = () => {
           if (!currentWord || currentWord.length !== data.wordLength || currentWord === "") {
             setCurrentWord("?".repeat(data.wordLength));
           }
+        }
+
+        // Fix "???" bug: If Host sends the full word (because I am the drawer), use it.
+        if (data.word && mode === GameMode.REMOTE_JOIN) {
+          setCurrentWord(data.word);
         }
         break;
       case 'FORCE_WIN':
@@ -376,7 +381,8 @@ const App: React.FC = () => {
               timeLeft: nextTime,
               score: totalScoreRef.current,
               round: roundRef.current,
-              wordLength: currentWord.length // Sync word length to fix "0 length" bug
+              wordLength: currentWord.length, // Sync word length to fix "0 length" bug
+              word: (roundRef.current % 2 === 0) ? currentWord : undefined // Sync full word only if Joiner is drawing (Round 2, 4...)
             });
           }
 
@@ -390,7 +396,7 @@ const App: React.FC = () => {
         // AI Guessing - Only if user has drawn something (every 3 seconds)
         // Use refs to avoid dependency issues
         const currentTimeLeft = timeLeftRef.current;
-        if (mode === GameMode.SINGLE_AI && hasDrawnRef.current && currentTimeLeft % 3 === 0 && currentTimeLeft !== 60 && !isAiThinkingRef.current) {
+        if (mode === GameMode.SINGLE_AI && hasDrawnRef.current && currentTimeLeft % 3 === 0 && currentTimeLeft !== 180 && !isAiThinkingRef.current) {
           triggerAiGuess();
         }
 
@@ -432,7 +438,7 @@ const App: React.FC = () => {
     setRoundScore(0);
     setChatMessages([]);
     canvasRef.current?.clear();
-    setTimeLeft(60);
+    setTimeLeft(180);
     setAiGuessedCorrectly(false);
     setAiWrongGuessesLeft(0);
     setAiGuessedWords(new Set());
@@ -493,7 +499,7 @@ const App: React.FC = () => {
           sendData({
             type: 'GAME_STATE',
             gameState: GameState.DRAWING,
-            timeLeft: 60,
+            timeLeft: 180,
             score: totalScore,
             round: currentRound,
             wordLength: word.length // Initial sync
