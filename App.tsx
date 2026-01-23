@@ -742,7 +742,7 @@ const App: React.FC = () => {
         </div>
 
         {/* Right Column: Chat/Guessing */}
-        <div className="h-64 md:h-auto md:w-80 flex-none flex flex-col gap-4 min-h-0 min-w-0">
+        <div className="h-48 md:h-auto md:w-80 flex-none flex flex-col gap-4 min-h-0 min-w-0">
           <div className="flex-1 clay-card p-4 overflow-hidden flex flex-col bg-white/50 backdrop-blur-sm">
             <div className="flex-1 overflow-y-auto space-y-3 pr-2 scrollbar-thin">
               {chatMessages.length === 0 && (
