@@ -733,19 +733,6 @@ const App: React.FC = () => {
                 </button>
               </div>
 
-              <div className="w-px h-8 bg-gray-300 opacity-50 flex-shrink-0"></div>
-
-              {/* Size Slider */}
-              <div className="flex items-center px-1 sm:px-2 flex-shrink-0">
-                <input
-                  type="range"
-                  min="1"
-                  max="20"
-                  value={brushSize}
-                  onChange={(e) => setBrushSize(parseInt(e.target.value))}
-                  className="w-16 sm:w-20 md:w-32 accent-gray-500"
-                />
-              </div>
             </div>
           ) : (
             <div className="flex-none clay-card py-4 flex items-center justify-center">
