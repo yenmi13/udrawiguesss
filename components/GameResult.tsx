@@ -11,6 +11,7 @@ interface GameResultProps {
     maxRounds: number;
     onNextRound: () => void;
     onShowGameOver: () => void;
+    aiGuessedCorrectly?: boolean;
 }
 
 export const GameResult: React.FC<GameResultProps> = ({
@@ -21,7 +22,8 @@ export const GameResult: React.FC<GameResultProps> = ({
     round,
     maxRounds,
     onNextRound,
-    onShowGameOver
+    onShowGameOver,
+    aiGuessedCorrectly
 }) => {
     return (
         <div className="absolute inset-0 z-50 flex items-center justify-center bg-gray-500/20 backdrop-blur-sm p-4 animate-bounce-in text-clay-text">
@@ -31,7 +33,7 @@ export const GameResult: React.FC<GameResultProps> = ({
                 </div>
 
                 <h2 className="text-3xl font-black">
-                    {roundScore > 0 ? '答對了！' : '時間到'}
+                    {roundScore > 0 ? (mode === GameMode.SINGLE_AI && aiGuessedCorrectly ? 'AI 答對了！' : '答對了！') : '時間到'}
                 </h2>
 
                 {roundScore > 0 && (

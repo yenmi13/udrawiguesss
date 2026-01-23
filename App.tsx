@@ -47,6 +47,8 @@ const App: React.FC = () => {
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [userGuessInput, setUserGuessInput] = useState<string>("");
   const [isAiThinking, setIsAiThinking] = useState<boolean>(false);
+  const [aiGuessedCorrectly, setAiGuessedCorrectly] = useState<boolean>(false);
+  const [aiWrongGuessesLeft, setAiWrongGuessesLeft] = useState<number>(0);
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   // Scroll chat to bottom
@@ -272,6 +274,8 @@ const App: React.FC = () => {
     setChatMessages([]);
     canvasRef.current?.clear();
     setTimeLeft(60);
+    setAiGuessedCorrectly(false);
+    setAiWrongGuessesLeft(0);
 
     if (currentMode === GameMode.REMOTE_HOST) {
       sendData({ type: 'CLEAR' });
@@ -351,14 +355,38 @@ const App: React.FC = () => {
     setIsAiThinking(true);
     const result = await guessDrawing(dataUrl, currentWord);
     setIsAiThinking(false);
+
+    // AI entertainment mode: intentionally make wrong guesses first
+    let shouldGuessCorrectly = result.isCorrect;
+
+    if (!aiGuessedCorrectly && result.isCorrect && aiWrongGuessesLeft === 0) {
+      // Randomly decide how many wrong guesses to make (1-3)
+      const wrongGuesses = Math.floor(Math.random() * 3) + 1;
+      setAiWrongGuessesLeft(wrongGuesses);
+      shouldGuessCorrectly = false;
+    }
+
+    let displayGuess = result.guess;
+    let isCorrectGuess = shouldGuessCorrectly;
+
+    if (!shouldGuessCorrectly && aiWrongGuessesLeft > 0) {
+      // Generate a wrong guess
+      const wrongGuesses = ['星星', '月亮', '太陽', '樹', '花', '魚', '鳥', '貓', '狗', '房子', '車', '飛機'];
+      displayGuess = wrongGuesses[Math.floor(Math.random() * wrongGuesses.length)];
+      setAiWrongGuessesLeft(prev => prev - 1);
+    } else if (aiWrongGuessesLeft === 0 && result.isCorrect) {
+      isCorrectGuess = true;
+      setAiGuessedCorrectly(true);
+    }
+
     const message: ChatMessage = {
       id: Date.now().toString(),
       sender: 'AI',
-      text: `${result.guess} ${result.funComment ? `(${result.funComment})` : ''}`,
-      isCorrect: result.isCorrect
+      text: `${displayGuess} ${result.funComment ? `(${result.funComment})` : ''}`,
+      isCorrect: isCorrectGuess
     };
     setChatMessages(prev => [...prev, message]);
-    if (result.isCorrect) handleWin();
+    if (isCorrectGuess) handleWin();
   };
 
   // -- Manual Guessing (Local & Remote) --
@@ -551,6 +579,7 @@ const App: React.FC = () => {
           maxRounds={MAX_ROUNDS}
           onNextRound={nextRound}
           onShowGameOver={() => setGameState(GameState.GAME_OVER)}
+          aiGuessedCorrectly={aiGuessedCorrectly}
         />
       )}
 
