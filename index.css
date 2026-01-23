@@ -3,14 +3,18 @@
 * {
     -webkit-tap-highlight-color: transparent;
     -webkit-touch-callout: none;
+    box-sizing: border-box;
 }
 
 html, body {
-    width: 100%;
+    width: 100vw;
     height: 100%;
     overflow-x: hidden;
+    overflow-y: hidden;
     position: fixed;
     overscroll-behavior: none;
+    margin: 0;
+    padding: 0;
 }
 
 @theme {

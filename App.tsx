@@ -640,7 +640,7 @@ const App: React.FC = () => {
       )}
 
       {/* Main Game Interface */}
-      <div className="flex flex-col md:flex-row flex-1 overflow-hidden max-w-7xl mx-auto w-full p-2 md:p-4 gap-2 md:gap-4">
+      <div className="flex flex-col md:flex-row flex-1 overflow-hidden md:max-w-7xl md:mx-auto w-full p-2 md:p-4 gap-2 md:gap-4 box-border">
 
         {/* Left Column: Canvas & Tools */}
         <div className="flex-1 flex flex-col h-full min-h-0 gap-4">
@@ -685,7 +685,7 @@ const App: React.FC = () => {
 
           {/* Toolbar - Only visible for drawer */}
           {(mode !== GameMode.REMOTE_JOIN) ? (
-            <div className="flex-none clay-card py-2 px-1 sm:px-3 flex flex-row items-center justify-center gap-1 sm:gap-4 select-none">
+            <div className="flex-none clay-card py-2 px-1 sm:px-3 flex flex-row items-center justify-center gap-1 sm:gap-4 select-none overflow-x-auto box-border">
               {/* Colors */}
               <div className="flex items-center space-x-1 sm:space-x-2">
                 {DRAWING_COLORS.map(color => (
@@ -736,14 +736,14 @@ const App: React.FC = () => {
               <div className="w-px h-8 bg-gray-300 opacity-50 flex-shrink-0"></div>
 
               {/* Size Slider */}
-              <div className="flex items-center px-2">
+              <div className="flex items-center px-1 sm:px-2 flex-shrink-0">
                 <input
                   type="range"
                   min="1"
                   max="20"
                   value={brushSize}
                   onChange={(e) => setBrushSize(parseInt(e.target.value))}
-                  className="w-20 md:w-32 accent-gray-500"
+                  className="w-16 sm:w-20 md:w-32 accent-gray-500"
                 />
               </div>
             </div>
