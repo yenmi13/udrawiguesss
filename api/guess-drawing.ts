@@ -68,12 +68,13 @@ JSON格式:
 
     const response = await client.models.generateContent({
       model: 'gemini-2.0-flash-thinking-exp-1219',
-      contents: {
+      contents: [{
+        role: 'user',
         parts: [
           { text: prompt },
           { inlineData: { mimeType: 'image/png', data: cleanBase64 } }
         ]
-      },
+      }],
       config: {
         responseMimeType: "application/json",
         temperature: 0,
