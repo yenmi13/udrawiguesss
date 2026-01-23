@@ -1,6 +1,6 @@
 // API endpoint base URL - change this to your Vercel deployment URL after deploying
 const API_BASE = import.meta.env.PROD
-  ? 'https://your-project.vercel.app/api'  // Update this after Vercel deployment
+  ? 'https://udrawiguesss.vercel.app/api'
   : '/api';  // Local proxy during development
 
 // Generate a random word for the game
