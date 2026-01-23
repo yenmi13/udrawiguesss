@@ -348,6 +348,40 @@ const App: React.FC = () => {
     }
   };
 
+  // Helper function to generate a similar wrong guess based on the correct word
+  const generateSimilarWrongGuess = (correctWord: string): string => {
+    const wordCategories: { [key: string]: string[] } = {
+      '貓': ['狗', '老鼠', '兔子'],
+      '狗': ['貓', '狼', '熊'],
+      '魚': ['蝦', '烏賊', '螃蟹'],
+      '鳥': ['蝴蝶', '蜜蜂', '烏鴉'],
+      '兔子': ['松鼠', '刺蝟', '貓'],
+      '蘋果': ['橙子', '梨', '香蕉'],
+      '香蕉': ['橙子', '檸檬', '蘋果'],
+      '蛋糕': ['派', '冰淇淋', '餅乾'],
+      '壽司': ['飯團', '春卷', '湯圓'],
+      '太陽': ['月亮', '星星', '雲'],
+      '月亮': ['太陽', '星星', '雲'],
+      '星星': ['月亮', '太陽', '鑽石'],
+      '樹': ['花', '草', '灌木'],
+      '花': ['草', '樹葉', '玫瑰'],
+      '草': ['樹', '灌木', '花'],
+      '房子': ['城堡', '教堂', '帳篷'],
+      '車': ['公車', '火車', '飛機'],
+      '飛機': ['直升機', '火箭', '鳥'],
+      '船': ['帆船', '潛艇', '獨木舟'],
+      '心': ['星星', '鑽石', '王冠'],
+      '王冠': ['帽子', '皇冠', '寶石'],
+      '滅火器': ['垃圾桶', '郵筒', '罐子']
+    };
+
+    const similar = wordCategories[correctWord];
+    if (similar && similar.length > 0) {
+      return similar[Math.floor(Math.random() * similar.length)];
+    }
+    return ['星星', '月亮', '太陽', '樹', '花', '魚', '鳥', '貓', '狗'][Math.floor(Math.random() * 9)];
+  };
+
   // -- AI Guessing --
   const triggerAiGuess = async () => {
     if (!canvasRef.current || isAiThinking || gameState !== GameState.DRAWING) return;
@@ -370,9 +404,8 @@ const App: React.FC = () => {
     let isCorrectGuess = shouldGuessCorrectly;
 
     if (!shouldGuessCorrectly && aiWrongGuessesLeft > 0) {
-      // Generate a wrong guess
-      const wrongGuesses = ['星星', '月亮', '太陽', '樹', '花', '魚', '鳥', '貓', '狗', '房子', '車', '飛機'];
-      displayGuess = wrongGuesses[Math.floor(Math.random() * wrongGuesses.length)];
+      // Generate a similar wrong guess based on the correct word
+      displayGuess = generateSimilarWrongGuess(currentWord);
       setAiWrongGuessesLeft(prev => prev - 1);
     } else if (aiWrongGuessesLeft === 0 && result.isCorrect) {
       isCorrectGuess = true;
