@@ -9,9 +9,10 @@
 html,
 body {
     width: 100%;
-    min-height: 100%;
+    height: 100%;
     overflow-x: hidden;
-    overflow-y: auto;
+    overflow-y: hidden;
+    position: fixed;
     overscroll-behavior: none;
     margin: 0;
     padding: 0;
@@ -113,10 +114,10 @@ body {
 
 #root {
     width: 100%;
-    min-height: 100vh;
-    min-height: 100dvh;
+    height: 100vh;
+    height: 100dvh;
     /* Dynamic viewport height for mobile */
-    overflow-y: auto;
+    overflow: hidden;
     -webkit-overflow-scrolling: touch;
     background-image: inherit;
     background-size: inherit;
