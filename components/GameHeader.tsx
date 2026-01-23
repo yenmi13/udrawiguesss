@@ -44,8 +44,8 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
             </div>
 
             {/* Word Display */}
-            <div className="clay-inset px-6 py-2 bg-gray-200 min-w-0 flex-1 mx-2 text-center overflow-hidden">
-                <h1 className="text-xl font-black truncate">{currentWord}</h1>
+            <div className="clay-inset px-6 py-2 bg-gray-200 min-w-0 flex-1 mx-2 text-center overflow-hidden flex flex-col justify-center min-h-[3.5rem]">
+                <h1 className="text-xl font-black truncate leading-tight">{currentWord || ''}</h1>
             </div>
 
             <div className="flex flex-col items-end">

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import Peer, { DataConnection } from 'peerjs';
+import Swal from 'sweetalert2';
 import Canvas, { CanvasHandle } from './components/Canvas';
 import { GameMode, GameState, ToolType, DRAWING_COLORS, ChatMessage, PeerData } from './types';
 import { generateGameWord, guessDrawing } from './services/gemini';
@@ -98,6 +99,39 @@ const App: React.FC = () => {
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [chatMessages]);
+
+  // -- SweetAlert2 Popup for Drawer --
+  // Ensures the drawer sees the word even if Header is glitches
+  const lastPoppedWord = useRef<string>("");
+
+  useEffect(() => {
+    // Only popup if I am effectively the drawer and I have a valid word (not masked)
+    // and I haven't popped up for this word yet.
+    if (isEffectiveDrawer && currentWord && !currentWord.includes('?') && currentWord !== lastPoppedWord.current) {
+      // Also check if game state is correct (DRAWING or PREPARING)
+      if (gameState === GameState.DRAWING || gameState === GameState.PREPARING) {
+        Swal.fire({
+          title: '輪到你畫畫！',
+          text: `題目是：${currentWord}`,
+          icon: 'info',
+          timer: 3000,
+          timerProgressBar: true,
+          showConfirmButton: false,
+          toast: true,
+          position: 'top-end',
+          background: '#ebf8ff', // Clay-ish blue
+          color: '#1e3a8a'
+        });
+        lastPoppedWord.current = currentWord;
+      }
+    }
+
+    // Reset ref when round changes or role changes?
+    // Actually simplest is: if !isEffectiveDrawer, reset?
+    // No, cause role changes.
+    // If currentWord changes to something else, we popup again.
+    // If currentWord resets to "", we don't popup.
+  }, [isEffectiveDrawer, currentWord, gameState]);
 
   // -- Visibility & Reconnection Logic --
   useEffect(() => {
