@@ -54,7 +54,7 @@ export const GameResult: React.FC<GameResultProps> = ({
                         <span>保存畫作</span>
                     </button>
 
-                    {(mode === GameMode.SINGLE_AI || mode === GameMode.LOCAL_P2P || mode === GameMode.REMOTE_HOST) && (
+                    {(mode === GameMode.SINGLE_AI || mode === GameMode.REMOTE_HOST) && (
                         <div className="flex space-x-4 w-full">
                             {round < maxRounds ? (
                                 <button onClick={onNextRound} className="clay-btn flex-1 py-4 font-bold text-clay-text text-lg hover:bg-gray-200">下一題</button>

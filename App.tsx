@@ -27,6 +27,12 @@ const App: React.FC = () => {
   const [isConnected, setIsConnected] = useState<boolean>(false);
   const [connectionStatus, setConnectionStatus] = useState<string>("");
 
+  // Stability State
+  const [lastPingTime, setLastPingTime] = useState<number>(Date.now());
+  const heartbeatInterval = useRef<NodeJS.Timeout | null>(null);
+  const [reconnectAttempts, setReconnectAttempts] = useState(0);
+  const MAX_RECONNECT_ATTEMPTS = 5;
+
   // Game Data
   const [currentWord, setCurrentWord] = useState<string>("");
   const [usedWords, setUsedWords] = useState<string[]>([]);
@@ -53,10 +59,66 @@ const App: React.FC = () => {
   const [aiGuessedWords, setAiGuessedWords] = useState<Set<string>>(new Set());
   const chatEndRef = useRef<HTMLDivElement>(null);
 
+  // Refs to avoid useEffect dependency issues (prevent infinite re-render)
+  const timeLeftRef = useRef(timeLeft);
+  const totalScoreRef = useRef(totalScore);
+  const roundRef = useRef(round);
+  const hasDrawnRef = useRef(hasDrawn);
+  const isAiThinkingRef = useRef(isAiThinking);
+
+  // Keep refs in sync with state
+  useEffect(() => { timeLeftRef.current = timeLeft; }, [timeLeft]);
+  useEffect(() => { totalScoreRef.current = totalScore; }, [totalScore]);
+  useEffect(() => { roundRef.current = round; }, [round]);
+  useEffect(() => { hasDrawnRef.current = hasDrawn; }, [hasDrawn]);
+  useEffect(() => { isAiThinkingRef.current = isAiThinking; }, [isAiThinking]);
+
   // Scroll chat to bottom
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [chatMessages]);
+
+  // -- Visibility & Reconnection Logic --
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        // Page back to foreground
+        if (peer && peer.disconnected) {
+          setConnectionStatus("偵測到斷線，嘗試重連...");
+          peer.reconnect();
+        } else if (conn && !isConnected) {
+          // Connection dropped but peer might be ok
+          setConnectionStatus("嘗試恢復連線...");
+          // Logic to maybe re-establish data connection if needed, 
+          // usually basic peer reconnection handles it or we rely on user to refresh if totally dead
+        }
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, [peer, conn, isConnected]);
+
+  // -- Heartbeat Logic --
+  useEffect(() => {
+    if (isConnected && conn) {
+      heartbeatInterval.current = setInterval(() => {
+        // Send PING
+        sendData({ type: 'PING' });
+
+        // Check timeout (15s)
+        if (Date.now() - lastPingTime > 15000) {
+          setConnectionStatus("連線不穩定...");
+        }
+      }, 5000);
+    }
+
+    return () => {
+      if (heartbeatInterval.current) {
+        clearInterval(heartbeatInterval.current);
+      }
+    };
+  }, [isConnected, conn, lastPingTime]);
 
   // -- URL Auto-Join Logic --
   useEffect(() => {
@@ -96,6 +158,13 @@ const App: React.FC = () => {
       setPeer(newPeer);
     });
 
+    newPeer.on('disconnected', () => {
+      setConnectionStatus("與伺服器斷線，嘗試重連...");
+      setTimeout(() => {
+        if (!newPeer.destroyed) newPeer.reconnect();
+      }, 1000);
+    });
+
     newPeer.on('connection', (connection) => {
       setConn(connection);
       setIsConnected(true);
@@ -125,10 +194,23 @@ const App: React.FC = () => {
       setPeer(newPeer);
       setRoomId(roomToJoin);
 
+      newPeer.on('disconnected', () => {
+        setConnectionStatus("與伺服器斷線，嘗試重連...");
+        setTimeout(() => {
+          if (!newPeer.destroyed) newPeer.reconnect();
+        }, 1000);
+      });
+
       connection.on('open', () => {
         setIsConnected(true);
         setConnectionStatus("已連線！等待房主開始");
         setupConnectionHandlers(connection);
+      });
+
+      connection.on('close', () => {
+        setIsConnected(false);
+        setConnectionStatus("對方已斷線，嘗試重連...");
+        setTimeout(() => joinGame(specificRoomId), 2000); // Retry joining
       });
 
       connection.on('error', (err) => {
@@ -152,6 +234,11 @@ const App: React.FC = () => {
       setIsConnected(false);
       setConnectionStatus("對方已斷線");
       addSystemMessage("對方已斷線");
+    });
+
+    connection.on('error', (err) => {
+      console.error("Connection Error:", err);
+      setConnectionStatus("連線發生錯誤");
     });
   };
 
@@ -200,31 +287,41 @@ const App: React.FC = () => {
           addSystemMessage(`答案是：${data.word}`);
         }
         break;
+      case 'PING':
+        sendData({ type: 'PONG' });
+        setLastPingTime(Date.now());
+        break;
+      case 'PONG':
+        setLastPingTime(Date.now());
+        if (connectionStatus === "連線不穩定...") {
+          setConnectionStatus("已連線！");
+        }
+        break;
     }
   };
 
   // -- Game Logic --
 
-  // Only Host runs the timer
+  // Only Host runs the timer - FIXED: removed timeLeft from dependencies to prevent infinite re-render
   useEffect(() => {
     let interval: ReturnType<typeof setInterval>;
 
     // Timer logic for Host (Remote) or Single/Local
     const isHostOrLocal = mode === GameMode.SINGLE_AI || mode === GameMode.REMOTE_HOST;
 
-    if (gameState === GameState.DRAWING && timeLeft > 0 && isHostOrLocal) {
+    if (gameState === GameState.DRAWING && isHostOrLocal) {
       interval = setInterval(() => {
         setTimeLeft((prev) => {
           const nextTime = prev - 1;
 
           if (mode === GameMode.REMOTE_HOST) {
-            // Sync time to peer
+            // Sync time to peer - use refs to get current values
             sendData({
               type: 'GAME_STATE',
               gameState: GameState.DRAWING,
               timeLeft: nextTime,
-              score: totalScore,
-              round: round
+              score: totalScoreRef.current,
+              round: roundRef.current
             });
           }
 
@@ -236,14 +333,16 @@ const App: React.FC = () => {
         });
 
         // AI Guessing - Only if user has drawn something (every 3 seconds)
-        if (mode === GameMode.SINGLE_AI && hasDrawn && timeLeft % 3 === 0 && timeLeft !== 60 && !isAiThinking) {
+        // Use refs to avoid dependency issues
+        const currentTimeLeft = timeLeftRef.current;
+        if (mode === GameMode.SINGLE_AI && hasDrawnRef.current && currentTimeLeft % 3 === 0 && currentTimeLeft !== 60 && !isAiThinkingRef.current) {
           triggerAiGuess();
         }
 
       }, 1000);
     }
     return () => clearInterval(interval);
-  }, [gameState, timeLeft, mode, isAiThinking, currentWord, totalScore, round]);
+  }, [gameState, mode]); // Removed timeLeft, totalScore, round, etc. - using refs instead
 
   const addSystemMessage = (text: string) => {
     const msg: ChatMessage = { id: Date.now().toString(), sender: 'SYSTEM', text };

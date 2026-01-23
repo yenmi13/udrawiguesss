@@ -46,11 +46,13 @@ export const DRAWING_COLORS = [
 ];
 
 // PeerJS Data Payload Types
-export type PeerData = 
+export type PeerData =
   | { type: 'DRAW_START'; x: number; y: number; color: string; tool: ToolType; width: number }
   | { type: 'DRAW_MOVE'; x: number; y: number }
   | { type: 'DRAW_END' }
   | { type: 'CLEAR' }
   | { type: 'GUESS'; text: string; sender: string }
   | { type: 'GAME_STATE'; gameState: GameState; wordLength?: number; timeLeft: number; score: number; round: number }
-  | { type: 'WORD_REVEAL'; word: string };
+  | { type: 'WORD_REVEAL'; word: string }
+  | { type: 'PING' }
+  | { type: 'PONG' };
