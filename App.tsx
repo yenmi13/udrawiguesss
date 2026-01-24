@@ -980,14 +980,6 @@ const App: React.FC = () => {
                 </button>
 
                 <button
-                  onClick={() => setBrushSize(15)}
-                  className={`px-2 py-2 rounded-xl transition-all ${brushSize === 15 ? 'bg-white shadow-sm' : 'opacity-50 hover:opacity-100'}`}
-                  title="大筆刷"
-                >
-                  <div className="w-5 h-5 rounded-full bg-gray-600"></div>
-                </button>
-
-                <button
                   onClick={() => canvasRef.current?.clear()}
                   className="p-2 rounded-xl opacity-50 hover:opacity-100 hover:bg-red-50 hover:text-red-500 transition-all"
                   title="清空畫布"

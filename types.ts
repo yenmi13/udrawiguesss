@@ -38,11 +38,11 @@ export interface DrawingStep {
 }
 
 export const DRAWING_COLORS = [
-  '#EF4444', // Red
+  '#1F2937', // Black (default)
   '#F59E0B', // Yellow
   '#10B981', // Green
   '#3B82F6', // Blue
-  '#1F2937', // Black
+  '#EF4444', // Red
 ];
 
 // PeerJS Data Payload Types
