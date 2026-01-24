@@ -46,25 +46,24 @@ export default async function handler(
     const cleanBase64 = base64Image.replace(/^data:image\/(png|jpeg|jpg);base64,/, "");
 
     const prompt = `
-答案是『${currentWord}』
+請看這張繁體中文簡筆畫圖片，猜猜畫的是什麼？
 
-你要判斷:這張簡筆畫是不是『${currentWord}』?
+規則：
+1. 用1-3個繁體中文字回答你認為這是什麼
+2. 即使圖很抽象或簡單，也要給出你最好的猜測
+3. 常見的猜測對象包括：動物、食物、物品、交通工具、自然景觀等
+4. 如果圖片幾乎空白，猜測「線條」或「形狀」
 
-規則很簡單:
-1. 如果圖中有任何讓你想到『${currentWord}』的元素 → 回答 isCorrect: true
-2. 如果完全空白或完全不像 → 回答 isCorrect: false
+請用這個 JSON 格式回答：
+{
+  "guess": "你的猜測（1-3個繁體中文字）",
+  "funComment": "簡短有趣的評語"
+}
 
-範例:
-- 答案是"房子",圖中有屋頂形狀 → true
-- 答案是"貓",圖中有圓+耳朵 → true
-- 答案是"太陽",圖中有圓+線條 → true
-- 完全空白 → false
-
-請用最寬鬆的標準!這是小朋友畫的簡筆畫,不要要求完美!
-
-JSON格式:
-{"guess": "${currentWord}", "isCorrect": true或false, "funComment": "簡短評語"}
-    `;
+範例：
+- 圖中有圓形和線條 → {"guess": "太陽", "funComment": "看起來很溫暖！"}
+- 圖中有三角形和方形 → {"guess": "房子", "funComment": "好可愛的小屋！"}
+    `.trim();
 
     const response = await client.models.generateContent({
       model: 'gemini-2.0-flash-exp',
@@ -77,8 +76,8 @@ JSON格式:
       }],
       config: {
         responseMimeType: "application/json",
-        temperature: 0,
-        topK: 1
+        temperature: 0.7,
+        topK: 40
       }
     });
 
@@ -86,8 +85,12 @@ JSON格式:
     if (!text) throw new Error("No response from AI");
 
     const result = JSON.parse(text);
+
+    // Check if AI's guess matches the correct answer
+    const isCorrect = result.guess === currentWord;
+
     return res.status(200).json({
-      isCorrect: result.isCorrect,
+      isCorrect: isCorrect,
       guess: result.guess,
       funComment: result.funComment
     });
