@@ -651,40 +651,36 @@ const App: React.FC = () => {
   // -- AI Guessing --
   const triggerAiGuess = async () => {
     if (!canvasRef.current || isAiThinking || gameState !== GameState.DRAWING) return;
+
+    // Check if canvas is mostly empty (too early to guess meaningfully)
     const dataUrl = canvasRef.current.getDataUrl();
+
     setIsAiThinking(true);
     const result = await guessDrawing(dataUrl, currentWord);
     setIsAiThinking(false);
 
-    // AI entertainment mode: ALWAYS make 2-3 wrong guesses first, then answer correctly
-    if (!aiGuessedCorrectly && aiWrongGuessesLeft === 0) {
-      // Force AI to make 2-3 wrong guesses no matter what
-      const wrongGuesses = Math.floor(Math.random() * 2) + 2; // 2-3 wrong guesses
-      setAiWrongGuessesLeft(wrongGuesses);
-    }
-
+    // AI now relies on actual image analysis
+    // Only answer correctly if the API actually recognized it
+    const isCorrectGuess = result.guess === currentWord;
     let displayGuess = result.guess;
-    let isCorrectGuess = false;
 
-    if (aiWrongGuessesLeft > 0) {
-      // AI is making wrong guesses
-      displayGuess = generateSimilarWrongGuess(currentWord);
-      setAiWrongGuessesLeft(prev => prev - 1);
-    } else if (aiWrongGuessesLeft === 0 && !aiGuessedCorrectly) {
-      // All wrong guesses done, now answer correctly
-      displayGuess = currentWord;
-      isCorrectGuess = true;
-      setAiGuessedCorrectly(true);
-    }
+    // If AI already guessed correctly before, don't keep guessing
+    if (aiGuessedCorrectly) return;
 
     const message: ChatMessage = {
       id: Date.now().toString(),
       sender: 'AI',
-      text: `${displayGuess} ${result.funComment && !isCorrectGuess ? `(${result.funComment})` : ''}`,
+      text: `${displayGuess}${result.funComment ? ` (${result.funComment})` : ''}`,
       isCorrect: isCorrectGuess
     };
     setChatMessages(prev => [...prev, message]);
-    if (isCorrectGuess) handleWin();
+
+    if (isCorrectGuess) {
+      setAiGuessedCorrectly(true);
+      handleWin();
+    } else {
+      addSystemMessage('不對唷再猜看看');
+    }
   };
 
   // -- Manual Guessing (Local & Remote) --
