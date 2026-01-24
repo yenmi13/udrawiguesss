@@ -204,7 +204,16 @@ const App: React.FC = () => {
     url.searchParams.set('room', id);
     window.history.pushState({}, '', url);
 
-    const newPeer = new Peer(`clay-draw-${id}`);
+    const newPeer = new Peer(`clay-draw-${id}`, {
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' },
+          { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+          { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' }
+        ]
+      }
+    });
 
     setConnectionStatus("正在建立房間...");
 
@@ -240,7 +249,16 @@ const App: React.FC = () => {
     const roomToJoin = specificRoomId || joinInput;
     if (!roomToJoin) return;
 
-    const newPeer = new Peer();
+    const newPeer = new Peer(undefined, {
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' },
+          { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+          { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' }
+        ]
+      }
+    });
     setConnectionStatus("正在連線...");
 
     newPeer.on('open', () => {
@@ -316,6 +334,9 @@ const App: React.FC = () => {
         break;
       case 'CLEAR':
         canvasRef.current?.clear();
+        break;
+      case 'UNDO':
+        canvasRef.current?.undo();
         break;
       case 'GUESS':
         handleRemoteGuess(data.text, data.sender);
@@ -692,6 +713,8 @@ const App: React.FC = () => {
 
     if (isCorrect) {
       handleWin();
+    } else {
+      addSystemMessage('不對唷再猜看看');
     }
   };
 
@@ -947,7 +970,7 @@ const App: React.FC = () => {
                 </button>
 
                 <button
-                  onClick={() => canvasRef.current?.undo()}
+                  onClick={() => { canvasRef.current?.undo(); sendData({ type: 'UNDO' }); }}
                   className="p-2 rounded-xl opacity-50 hover:opacity-100 hover:bg-blue-50 hover:text-blue-500 transition-all"
                   title="復原上一步"
                 >
