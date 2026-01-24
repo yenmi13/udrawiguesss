@@ -51,7 +51,6 @@ export type PeerData =
   | { type: 'DRAW_MOVE'; x: number; y: number }
   | { type: 'DRAW_END' }
   | { type: 'CLEAR' }
-  | { type: 'UNDO' }
   | { type: 'GUESS'; text: string; sender: string }
   | { type: 'GAME_STATE'; gameState: GameState; wordLength?: number; timeLeft: number; score: number; round: number; word?: string }
   | { type: 'WORD_REVEAL'; word: string }
