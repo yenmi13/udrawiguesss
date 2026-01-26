@@ -29,11 +29,54 @@ export const HARDCODED_WORDS = [
   "太陽", "月亮", "星星", "雲", "彩虹", "雨", "雪", "閃電", "風", "火",
   "山", "海", "河", "湖", "樹", "花", "草", "石頭", "沙灘", "森林",
   "房子", "學校", "醫院", "警察局", "郵局", "銀行", "超市", "公園", "動物園", "遊樂園",
-  "圖書館", "電影院", "餐廳", "飯店", "機場", "車站", "橋", "塔", "城堡", "金字塔"
+  "圖書館", "電影院", "餐廳", "飯店", "機場", "車站", "橋", "塔", "城堡", "金字塔",
+
+  // New: Amusement & Recreation (新增 100 題)
+  "摩天輪", "雲霄飛車", "旋轉木馬", "海盜船", "碰碰車", "滑梯", "鞦韆", "蹺蹺板", "溜冰場", "游泳池",
+  "烤肉架", "帳篷", "睡袋", "野餐墊", "釣竿", "風箏", "沙堡", "樂高", "積木", "拼圖",
+
+  // Occupations
+  "醫生", "護士", "老師", "學生", "警察", "消防員", "廚師", "服務生", "司機", "飛行員",
+  "太空人", "科學家", "畫家", "歌手", "舞者", "運動員", "農夫", "漁夫", "郵差", "記者",
+
+  // Festivals & Events
+  "生日", "蛋糕", "蠟燭", "氣球", "禮物", "聖誕樹", "聖誕老人", "雪人", "煙火", "燈籠",
+  "月餅", "粽子", "春聯", "紅包", "舞獅", "舞龍", "鞭炮", "花燈", "湯圓", "元宵",
+
+  // Actions & Activities
+  "跑步", "游泳", "跳舞", "唱歌", "畫畫", "寫字", "閱讀", "睡覺", "微笑", "哭泣",
+
+  // Weather & Nature Elements
+  "颱風", "龍捲風", "地震", "海嘯", "冰雹", "霧", "露水", "霜", "火山", "瀑布",
+
+  // Body Parts
+  "眼睛", "耳朵", "鼻子", "嘴巴", "牙齒", "舌頭", "手", "腳", "頭", "心",
+
+  // Emotions & Concepts
+  "愛", "笑", "哭", "怒", "樂", "和平", "自由", "夢想", "希望", "勇氣",
+
+  // More Objects
+  "電風扇", "冷氣", "暖爐", "電鍋", "微波爐", "冰箱", "洗衣機", "烘乾機", "吹風機", "熨斗",
+  "電話", "遙控器", "充電器", "滑鼠", "鍵盤", "喇叭", "投影機", "印表機", "掃描器", "路由器"
 ];
 
 export const getRandomHardcodedWord = (excludeWords: string[] = []) => {
   const availableWords = HARDCODED_WORDS.filter(w => !excludeWords.includes(w));
   if (availableWords.length === 0) return HARDCODED_WORDS[0];
   return availableWords[Math.floor(Math.random() * availableWords.length)];
+};
+
+// Fisher-Yates shuffle algorithm
+const shuffleArray = <T,>(array: T[]): T[] => {
+  const shuffled = [...array];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
+};
+
+// Get a shuffled copy of all words for a new game
+export const getShuffledWords = (): string[] => {
+  return shuffleArray(HARDCODED_WORDS);
 };
