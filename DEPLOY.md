@@ -1,3 +1,7 @@
+---
+tags: [project]
+---
+
 # 部署指南 - 你畫我來猜
 
 ## 🚀 Vercel 部署步驟
@@ -29,9 +33,9 @@ git push origin main
 在 Vercel 專案設定中：
 1. 前往 "Settings" → "Environment Variables"
 2. 新增變數：
-   - **Name**: `GEMINI_API_KEY`
-   - **Value**: 你的 Gemini API Key (從 .env.local 複製)
-   - **Environment**: 選擇 "Production", "Preview", "Development" 全部勾選
+ - **Name**: `GEMINI_API_KEY`
+ - **Value**: 你的 Gemini API Key (從 .env.local 複製)
+ - **Environment**: 選擇 "Production", "Preview", "Development" 全部勾選
 3. 點擊 "Save"
 
 ### 5. 部署
@@ -45,17 +49,17 @@ git push origin main
 部署完成後：
 1. 複製你的 Vercel 網址
 2. 編輯 `services/gemini.ts` 第 3 行：
-   ```typescript
-   const API_BASE = import.meta.env.PROD
-     ? 'https://your-project.vercel.app/api'  // 改成你的 Vercel 網址
-     : '/api';
-   ```
+ ```typescript
+ const API_BASE = import.meta.env.PROD
+ ? 'https://your-project.vercel.app/api' // 改成你的 Vercel 網址
+ : '/api';
+ ```
 3. 推送更新：
-   ```bash
-   git add services/gemini.ts
-   git commit -m "Update API base URL"
-   git push
-   ```
+ ```bash
+ git add services/gemini.ts
+ git commit -m "Update API base URL"
+ git push
+ ```
 4. Vercel 會自動重新部署
 
 ### 7. 完成！
@@ -104,20 +108,20 @@ vercel dev
 **為什麼安全？**
 
 1. **API Key 存在伺服器端**
-   - API Key 儲存在 Vercel 的環境變數中
-   - 只有後端 API 路由 (`/api/*`) 能存取
-   - 前端 JavaScript 完全看不到 API Key
+ - API Key 儲存在 Vercel 的環境變數中
+ - 只有後端 API 路由 (`/api/*`) 能存取
+ - 前端 JavaScript 完全看不到 API Key
 
 2. **前端只呼叫你的 API**
-   - 前端呼叫 `https://your-project.vercel.app/api/guess-drawing`
-   - 不直接呼叫 Gemini API
-   - API Key 不會出現在瀏覽器、網路請求、或任何前端程式碼中
+ - 前端呼叫 `https://your-project.vercel.app/api/guess-drawing`
+ - 不直接呼叫 Gemini API
+ - API Key 不會出現在瀏覽器、網路請求、或任何前端程式碼中
 
 3. **驗證流程**
-   ```
-   使用者瀏覽器 → 你的 Vercel API → Gemini API
-                    ↑ 這裡才使用 API Key
-   ```
+ ```
+ 使用者瀏覽器 → 你的 Vercel API → Gemini API
+ ↑ 這裡才使用 API Key
+ ```
 
 **檢查方式：**
 - 打開瀏覽器開發者工具 (F12) → Network

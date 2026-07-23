@@ -42,23 +42,23 @@ export const Lobby: React.FC<LobbyProps> = ({
     };
 
     return (
-        <div className="flex flex-col items-center justify-center h-dvh p-4 text-clay-text overflow-hidden">
-            <div className="clay-card p-10 flex flex-col items-center space-y-6 max-w-lg w-full text-center">
-                <h2 className="text-2xl font-bold opacity-80">
+        <div className="flex flex-col items-center justify-center h-dvh p-4 overflow-hidden chalkboard-bg">
+            <div className="dark-card p-10 flex flex-col items-center space-y-6 max-w-lg w-full text-center">
+                <h2 className="text-2xl font-bold text-yellow-400">
                     {mode === GameMode.REMOTE_HOST ? "邀請朋友" : "連線中..."}
                 </h2>
 
                 {mode === GameMode.REMOTE_HOST && (
                     <div className="flex flex-col items-center space-y-4 w-full">
-                        <p className="opacity-60">分享此連結給朋友即可加入</p>
+                        <p className="text-white/70">分享此連結給朋友即可加入</p>
 
                         <div className="flex flex-col sm:flex-row w-full gap-2">
-                            <div className="flex-1 clay-inset px-4 py-3 text-xs sm:text-sm font-bold opacity-60 overflow-hidden text-ellipsis whitespace-nowrap leading-8 bg-gray-50">
+                            <div className="flex-1 dark-input px-4 py-3 text-xs sm:text-sm font-bold overflow-hidden text-ellipsis whitespace-nowrap leading-8">
                                 {window.location.href}
                             </div>
                             <button
                                 onClick={copyInviteLink}
-                                className={`clay-btn px-6 py-3 transition-all font-bold whitespace-nowrap ${isCopied ? 'bg-green-100 text-green-700' : 'bg-blue-50 text-blue-600'}`}
+                                className={`dark-btn px-6 py-3 whitespace-nowrap ${isCopied ? 'btn-success-dark' : 'btn-secondary-dark'}`}
                             >
                                 {isCopied ? (
                                     <span className="flex items-center gap-2"><CheckIcon /> 已複製!</span>
@@ -68,25 +68,25 @@ export const Lobby: React.FC<LobbyProps> = ({
                             </button>
                         </div>
 
-                        <div className="text-xs opacity-40 font-bold uppercase tracking-widest mt-2">
+                        <div className="text-xs text-white/40 font-bold uppercase tracking-widest mt-2">
                             Room ID: {roomId}
                         </div>
                     </div>
                 )}
 
                 <div className="py-4">
-                    <span className={`text-lg font-bold ${isConnected ? 'text-green-700' : 'text-gray-500 animate-pulse'}`}>
+                    <span className={`text-lg font-bold ${isConnected ? 'text-green-400' : 'text-white/50 animate-pulse'}`}>
                         {connectionStatus || "初始化中..."}
                     </span>
                 </div>
 
                 {mode === GameMode.REMOTE_HOST && isConnected && (
-                    <button onClick={onStartGame} className="clay-btn bg-green-100 text-green-800 w-full py-4 text-xl font-black">
+                    <button onClick={onStartGame} className="dark-btn btn-success-dark w-full py-4 text-xl font-black">
                         開始遊戲
                     </button>
                 )}
 
-                <button onClick={onCancel} className="opacity-50 underline mt-4 hover:opacity-100">取消</button>
+                <button onClick={onCancel} className="text-white/50 underline mt-4 hover:text-white/100 transition-colors">取消</button>
             </div>
         </div>
     );
